@@ -47,6 +47,12 @@ Der Mauszeiger muss über der Zeichenfläche stehen. CadDial erkennt nicht selbs
 |---|---|---|
 | ![Modus Zoom](docs/img/zoom.png) | ![Tastenseite Skizze](docs/img/skizze.png) | ![Programmauswahl](docs/img/menu1.png) |
 
+## Gehäuse zum Drucken
+
+[![Tischgehäuse](gehaeuse/vorschau.png)](gehaeuse/)
+
+Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bauanleitung](gehaeuse/). Es ist noch ein Entwurf und wurde noch nicht gedruckt.
+
 ## Hilfe
 
 | Problem | Lösung |
