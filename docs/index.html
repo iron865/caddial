@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CadDial installieren</title>
+<meta name="description" content="CadDial auf dem Elecrow CrowPanel 1.46&quot; installieren. Ein Klick, für Windows, Mac und Linux.">
+<link rel="icon" href="img/zoom.png">
+<script type="module" src="esp-web-tools/install-button.js"></script>
+<style>
+:root{--bg:#0d1014;--card:#171c22;--line:#2a323b;--text:#e8edf2;--dim:#a3afbb;--blue:#2fa8ff;--orange:#ff8a2b;--green:#3ddc84}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:18px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:56px 24px 80px}
+.top{display:grid;grid-template-columns:1.15fr 1fr;gap:56px;align-items:center}
+h1{font-size:clamp(38px,5.4vw,60px);line-height:1.08;letter-spacing:-.02em;margin:0 0 18px;text-wrap:balance}
+p{margin:0 0 18px;color:var(--dim);max-width:60ch}
+.dial{width:100%;max-width:400px;justify-self:center;border-radius:50%;box-shadow:0 0 0 14px #20262d,0 0 0 17px var(--blue),0 0 70px #2fa8ff55}
+.go{font-family:inherit;font-size:21px;font-weight:700;line-height:1;color:#00131f;background:var(--blue);border:0;border-radius:14px;padding:21px 34px;cursor:pointer}
+.go:hover{background:#5cbcff}
+.go:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.note{display:none;border:1px solid var(--orange);border-radius:14px;padding:16px 20px;color:var(--text);margin:0}
+.small{font-size:16px;margin-top:18px}
+h2{font-size:28px;letter-spacing:-.01em;margin:72px 0 20px}
+ol{list-style:none;counter-reset:s;margin:0;padding:0;border-top:1px solid var(--line)}
+ol li{counter-increment:s;display:grid;grid-template-columns:52px 1fr;padding:20px 0;border-bottom:1px solid var(--line)}
+ol li::before{content:counter(s);font-size:28px;font-weight:700;line-height:1.2;color:var(--blue)}
+li b{display:block;color:var(--text)} li span{color:var(--dim)}
+table{width:100%;border-collapse:collapse} td{padding:13px 16px 13px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600;width:38%} td:last-child{color:var(--dim)}
+details{border-bottom:1px solid var(--line);padding:16px 0} summary{cursor:pointer;font-weight:600} details p{margin:12px 0 0}
+code{background:var(--card);border-radius:6px;padding:2px 7px;font-size:.9em}
+a{color:var(--blue)}
+@media(max-width:800px){.top{grid-template-columns:1fr;gap:44px}.dial{max-width:270px;order:-1;margin-top:14px}main{padding-top:36px}}
+</style>
+</head>
+<body>
+<main>
+  <section class="top">
+    <div>
+      <h1>CadDial auf dein CrowPanel spielen</h1>
+      <p>Macht aus dem Elecrow CrowPanel 1.46&quot; einen Drehregler für SolidCraft, die ArtCraft-Programme, Fusion, FreeCAD, Onshape und Tinkercad.</p>
+      <esp-web-install-button manifest="manifest.json" id="btn">
+        <button class="go" slot="activate">Jetzt installieren</button>
+        <p class="note" slot="unsupported" style="display:block">Dieser Browser kann keine USB-Geräte ansprechen. Öffne diese Seite am Computer in <b>Google Chrome</b> oder <b>Microsoft Edge</b>.</p>
+        <p class="note" slot="not-allowed" style="display:block">Die Installation geht nur über eine sichere Adresse, die mit https beginnt.</p>
+      </esp-web-install-button>
+      <p class="small">Für Windows, Mac und Linux. Die bisherige Software auf dem Gerät wird ersetzt.</p>
+    </div>
+    <img class="dial" src="img/zoom.png" alt="CadDial-Display im Modus Zoom für SolidCraft" width="400" height="400">
+  </section>
+
+  <h2>So geht es</h2>
+  <ol>
+    <li><div><b>CrowPanel mit dem USB-Kabel anstecken</b><span>Andere ESP32-Boards vorher abziehen.</span></div></li>
+    <li><div><b>Auf „Jetzt installieren“ klicken</b><span>In der Liste „USB JTAG/serial debug unit“ wählen und verbinden.</span></div></li>
+    <li><div><b>„Install CadDial“ bestätigen und warten</b><span>Danach das Kabel einmal ab- und wieder anstecken. Auf dem Display steht „SolidCraft“.</span></div></li>
+  </ol>
+
+  <h2>Bedienung</h2>
+  <table>
+    <tr><td>Ring drehen</td><td>Zoom, Drehen, Schieben oder was der Modus anzeigt</td></tr>
+    <tr><td>Knopf kurz drücken</td><td>nächster Modus</td></tr>
+    <tr><td>Knopf lang drücken</td><td>Programm wählen: drehen, dann drücken</td></tr>
+    <tr><td>In der Mitte wischen</td><td>Ansicht bewegen</td></tr>
+    <tr><td>In die Mitte tippen</td><td>nächste Tastenseite</td></tr>
+    <tr><td>Am Rand tippen</td><td>Taste auslösen</td></tr>
+  </table>
+
+  <h2>Wenn es klemmt</h2>
+  <details><summary>Das Gerät steht nicht in der Liste</summary><p>Meist ist es ein reines Ladekabel, nimm das mitgelieferte. Sonst BOOT gedrückt halten, kurz RESET drücken, BOOT loslassen und noch einmal klicken.</p></details>
+  <details><summary>Linux: „Failed to open serial port“</summary><p>Einmal <code>sudo usermod -aG dialout $USER</code> ausführen, dann ab- und wieder anmelden. Bei Arch heißt die Gruppe <code>uucp</code>. Chromium als Snap darf oft nicht auf USB zugreifen, nimm dann Chrome oder das Skript.</p></details>
+  <details><summary>Beim Aktualisieren bricht die Verbindung ab</summary><p>Läuft CadDial schon, startet das Gerät beim ersten Versuch neu und meldet sich unter anderem Namen. Klick einfach noch einmal auf „Jetzt installieren“ und wähle „USB JTAG/serial debug unit“.</p></details>
+  <details><summary>Ich möchte lieber ein Skript benutzen</summary><p>Lade das Projekt als ZIP. Unter Windows <code>install.bat</code> doppelklicken, unter Mac und Linux <code>bash install.sh</code> starten. Das Skript kann vorher auch die alte Software sichern.</p></details>
+</main>
+</body>
+</html>

@@ -1,0 +1,65 @@
+#pragma once
+// Zeichnet die Oberflaeche in einen 360x360-Puffer.
+#include <math.h>
+#include <stdio.h>
+#include "profile.h"
+
+static constexpr int CX = 180, CY = 180, R_OUT = 177, R_IN = 122;
+
+template <class G> void uiText(G& g, const char* s, int x, int y, uint32_t col, const lgfx::IFont* f) {
+  g.setFont(f);
+  g.setTextDatum(lgfx::middle_center);
+  g.setTextColor(g.color888(col >> 16, (col >> 8) & 255, col & 255));
+  g.drawString(s, x, y);
+}
+template <class G> uint32_t uiCol(G& g, uint32_t c) { return g.color888(c >> 16, (c >> 8) & 255, c & 255); }
+
+static const char* uiLabel(const Action& a) { return a.label; }
+
+template <class G> void uiMain(G& g, const Profile& p, int m, int page, int pressed) {
+  g.fillScreen(uiCol(g, 0x000000));
+  uint32_t acc = MODE_RGB[m];
+  const Page& pg = p.page[page];
+  for (int i = 0; i < 6; i++) {
+    float mid = i * 60 - 90;                       // Feld 0 liegt oben
+    g.fillArc(CX, CY, R_OUT, R_IN, mid - 28.5f, mid + 28.5f, uiCol(g, i == pressed ? acc : 0x1D232B));
+    float a = mid * (float)M_PI / 180;
+    uiText(g, uiLabel(pg.act[i]), CX + lroundf(149 * cosf(a)), CY + lroundf(149 * sinf(a)),
+           i == pressed ? 0x000000 : 0xE8EDF2, &lgfx::fonts::DejaVu12);
+  }
+  g.fillArc(CX, CY, 114, 110, 0, 360, uiCol(g, acc));
+  uiText(g, p.name, CX, CY - 60, 0x9AA7B4, &lgfx::fonts::DejaVu18);
+  uiText(g, p.mode[m].name, CX, CY - 14, 0xFFFFFF, &lgfx::fonts::DejaVu40);
+  for (int i = 0; i < 3; i++)
+    g.fillSmoothCircle(CX - 20 + i * 20, CY + 24, i == m ? 6 : 4, uiCol(g, i == m ? acc : 0x4A5560));
+  uiText(g, pg.name, CX, CY + 56, 0xE8EDF2, &lgfx::fonts::DejaVu18);
+  if (p.pages > 1) {
+    char s[8];
+    snprintf(s, sizeof(s), "%d/%d", page + 1, p.pages);
+    uiText(g, s, CX, CY + 82, 0x9AA7B4, &lgfx::fonts::DejaVu12);
+  }
+}
+
+// Auswahlrad: immer fuenf Programme sichtbar
+template <class G> void uiMenu(G& g, int sel) {
+  g.fillScreen(uiCol(g, 0x000000));
+  uiText(g, "Programm", CX, 40, 0x9AA7B4, &lgfx::fonts::DejaVu18);
+  for (int d = -2; d <= 2; d++) {
+    int i = sel + d;
+    if (i < 0 || i >= PROFILE_COUNT) continue;
+    int y = CY + d * 46;
+    if (!d) g.fillSmoothRoundRect(CX - 125, y - 21, 250, 42, 21, uiCol(g, 0x2FA8FF));
+    uiText(g, PROFILES[i].name, CX, y, !d ? 0x000000 : (d == 1 || d == -1) ? 0xE8EDF2 : 0x6B7785,
+           &lgfx::fonts::DejaVu24);
+  }
+  uiText(g, "Knopf = OK", CX, 322, 0x9AA7B4, &lgfx::fonts::DejaVu18);
+}
+
+// Feld unter dem Finger: 0..5 = Taste im Ring, -1 = Wischflaeche in der Mitte
+static int uiHit(int x, int y) {
+  float dx = x - CX, dy = y - CY;
+  if (dx * dx + dy * dy < R_IN * R_IN) return -1;
+  float a = atan2f(dy, dx) * 180 / (float)M_PI + 90 + 30;
+  if (a < 0) a += 360;
+  return ((int)(a / 60)) % 6;
+}
