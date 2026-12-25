@@ -1,0 +1,7 @@
+{
+  "uuid": "caddial@iron865.github.io",
+  "name": "CadDial Automatik",
+  "description": "Sagt dem CadDial, welches Programm gerade vorne ist.",
+  "url": "https://github.com/iron865/caddial",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "profile.h"
+#include "settings.h"
 
 static constexpr int CX = 180, CY = 180, R_OUT = 177, R_IN = 122;
 
@@ -40,19 +41,35 @@ template <class G> void uiMain(G& g, const Profile& p, int m, int page, int pres
   }
 }
 
-// Auswahlrad: immer fuenf Programme sichtbar
-template <class G> void uiMenu(G& g, int sel) {
+// Auswahlrad: immer fuenf Zeilen sichtbar, die mittlere ist gewaehlt
+template <class G, class F> void uiWheel(G& g, const char* title, int sel, int count, uint32_t bar, const char* foot, F text) {
   g.fillScreen(uiCol(g, 0x000000));
-  uiText(g, "Programm", CX, 40, 0x9AA7B4, &lgfx::fonts::DejaVu18);
+  uiText(g, title, CX, 40, 0x9AA7B4, &lgfx::fonts::DejaVu18);
   for (int d = -2; d <= 2; d++) {
     int i = sel + d;
-    if (i < 0 || i >= PROFILE_COUNT) continue;
+    if (i < 0 || i >= count) continue;
+    char s[40];
+    text(i, s, sizeof(s));
     int y = CY + d * 46;
-    if (!d) g.fillSmoothRoundRect(CX - 125, y - 21, 250, 42, 21, uiCol(g, 0x2FA8FF));
-    uiText(g, PROFILES[i].name, CX, y, !d ? 0x000000 : (d == 1 || d == -1) ? 0xE8EDF2 : 0x6B7785,
-           &lgfx::fonts::DejaVu24);
+    if (!d) g.fillSmoothRoundRect(CX - 150, y - 21, 300, 42, 21, uiCol(g, bar));
+    uiText(g, s, CX, y, !d ? 0x000000 : (d == 1 || d == -1) ? 0xE8EDF2 : 0x6B7785, &lgfx::fonts::DejaVu24);
   }
-  uiText(g, "Knopf = OK", CX, 322, 0x9AA7B4, &lgfx::fonts::DejaVu18);
+  uiText(g, foot, CX, 322, 0x9AA7B4, &lgfx::fonts::DejaVu18);
+}
+// Zeile 0 fuehrt zu den Einstellungen, danach kommen die Programme
+template <class G> void uiMenu(G& g, int sel) {
+  uiWheel(g, "Programm", sel, PROFILE_COUNT + 1, 0x2FA8FF, "Knopf = OK", [](int i, char* s, size_t n) {
+    snprintf(s, n, "%s", i ? PROFILES[i - 1].name : "Einstellungen");
+  });
+}
+template <class G> void uiSetup(G& g, const Settings& c, int sel, bool edit) {
+  uiWheel(g, "Einstellungen", sel, S_COUNT, edit ? 0xFFC53D : 0x2FA8FF,
+          edit ? "drehen = Wert" : "Knopf = OK", [&](int i, char* s, size_t n) {
+    if (i == S_BACK) { snprintf(s, n, "Fertig"); return; }
+    char v[16];
+    setText(c, i, v, sizeof(v));
+    snprintf(s, n, "%s: %s", SET_ROWS[i].name, v);
+  });
 }
 
 // Feld unter dem Finger: 0..5 = Taste im Ring, -1 = Wischflaeche in der Mitte

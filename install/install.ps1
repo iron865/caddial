@@ -4,6 +4,7 @@ $ProgressPreference = 'SilentlyContinue'
 $ver  = 'v5.7.0'
 $hash = 'c97911246149141eab535b3a6dd5367cd3c16ba17098bce27ac6af780708c9e9'
 $bin  = Join-Path $PSScriptRoot '..\docs\caddial.bin'
+$boot = Join-Path $PSScriptRoot '..\docs\caddial-start.bin'
 $dir  = Join-Path $env:LOCALAPPDATA "CadDial\$ver"
 $tool = Join-Path $dir 'esptool-windows-amd64\esptool.exe'
 
@@ -15,7 +16,7 @@ function Get-Panel {
     ForEach-Object { [pscustomobject]@{ Port = [regex]::Match($_.Name, 'COM\d+').Value; Name = $_.Name } })
 }
 
-if (-not (Test-Path $bin)) { Stop-Install 'caddial.bin fehlt. Bitte die ZIP-Datei erst vollstaendig entpacken.' }
+if (-not ((Test-Path $bin) -and (Test-Path $boot))) { Stop-Install 'caddial.bin fehlt. Bitte die ZIP-Datei erst vollstaendig entpacken.' }
 
 if (-not (Test-Path $tool)) {
   Write-Host 'Lade das Flashprogramm von Espressif ...'
@@ -55,6 +56,7 @@ if ($save -notmatch '^[nN]') {
   Write-Host "Sicherung: $out"
 }
 
-& $tool --chip esp32s3 --port $port --after hard-reset write-flash 0x0 $bin
+# Der Bereich dazwischen (0x9000) enthaelt die Einstellungen und bleibt erhalten.
+& $tool --chip esp32s3 --port $port --after hard-reset write-flash 0x0 $boot 0xe000 $bin
 if ($LASTEXITCODE -ne 0) { Stop-Install 'Aufspielen fehlgeschlagen. BOOT halten, kurz RESET druecken, BOOT loslassen und noch einmal starten.' }
 Write-Host "`nFertig! Auf dem Display steht jetzt SolidCraft. Bleibt es dunkel, das Kabel einmal ab- und anstecken." -ForegroundColor Green

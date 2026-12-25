@@ -6,7 +6,7 @@
    Bedienung
      Drehring          Funktion des Modus (Zoom, Drehen, Bild, Seite ...)
      Knopf kurz        naechster Modus
-     Knopf lang        Programm waehlen (drehen, dann druecken)
+     Knopf lang        Programm oder Einstellungen (drehen, dann druecken)
      Wischen (Mitte)   Ansicht drehen, schieben oder rollen
      Tippen (Mitte)    naechste Tastenseite
      Tippen (Rand)     Taste ausloesen
@@ -36,15 +36,15 @@
 #include "panel.h"
 #include "profile.h"
 #include "drag.h"
+#include "settings.h"
 #include "ui.h"
 
 // ---------- Einstellungen ----------
-static constexpr int ROTATION   = 0;     // Bild drehen: 0, 1, 2, 3 = 0/90/180/270 Grad
-static constexpr int KNOB_DIR   = 1;     // -1, falls der Drehring verkehrt herum wirkt
-static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste beim Drehen/Schieben
-static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel beim Wischen
+// Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
+#define VERSION "1.1.0"
+static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
+static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
-static constexpr int LED_BRIGHT = 40;    // Lichtring 0..255
 static constexpr uint32_t DIM_MS = 5UL * 60 * 1000;   // Display nach 5 min dimmen
 #define KEY_LAYOUT KeyboardLayout_de_DE  // en_US bei englischem Tastaturlayout
 
@@ -76,6 +76,8 @@ class Lcd : public lgfx::LGFX_Device {
   }
 };
 
+// USB startet schon vor setup(), der Geraetename muss daher vorher feststehen.
+static struct UsbName { UsbName() { USB.productName("CadDial"); } } usbName;
 USBHIDMouse mouse;
 USBHIDKeyboard keyboard;
 struct UsbHid {
@@ -109,7 +111,10 @@ static Drag<UsbHid> drag(hid);
 static int mode = 0, page = 0, profile = 0, menuSel = 0, pressedKey = -1;
 static uint8_t wheelMod = 0;            // beim Rollen gehaltene Zusatztasten
 static uint32_t wheelTime = 0;
-static bool inMenu = false, redraw = true, dimmed = false;
+static enum { MAIN, MENU, SETUP } screen = MAIN;
+static Settings cfg;
+static int setSel = 0, pending = -1;    // pending: vom PC gemeldetes Programm
+static bool setEdit = false, touching = false, redraw = true, dimmed = false;
 static uint32_t lastUse = 0;
 
 // ---------- Drehring ----------
@@ -126,7 +131,7 @@ static int encSteps() {                 // ganze Rasten seit dem letzten Aufruf
   int s = encCount / 4;
   encCount = encCount - s * 4;
   interrupts();
-  return s * KNOB_DIR;
+  return cfg.dir ? -s : s;
 }
 
 // ---------- Touch (CST816T) ----------
@@ -140,7 +145,7 @@ static bool touchRead(int& x, int& y) {
   if ((d[0] & 0x0F) == 0) return false;
   int rx = constrain(((d[1] & 0x0F) << 8) | d[2], 0, 359);
   int ry = constrain(((d[3] & 0x0F) << 8) | d[4], 0, 359);
-  switch (ROTATION) {
+  switch (cfg.bild) {
     case 1:  x = ry;       y = 359 - rx; break;
     case 2:  x = 359 - rx; y = 359 - ry; break;
     case 3:  x = 359 - ry; y = rx;       break;
@@ -161,12 +166,13 @@ static void touchInit() {
 
 // ---------- Hilfen ----------
 static void showRing() {
-  ring.fill(inMenu ? 0x303030 : MODE_RGB[mode]);
+  ring.setBrightness(setRing(cfg));
+  ring.fill(screen != MAIN ? 0x303030 : MODE_RGB[mode]);
   ring.show();
 }
 static void used() {
   lastUse = millis();
-  if (dimmed) { dimmed = false; ledcWrite(P_BL, 160); showRing(); }
+  if (dimmed) { dimmed = false; ledcWrite(P_BL, setBacklight(cfg)); showRing(); }
 }
 static void wheelRelease() {
   if (wheelMod) { hid.modUp(wheelMod); wheelMod = 0; }
@@ -193,12 +199,62 @@ static void sendAction(const Action& a) {
   }
 }
 
+static void loadSettings() {
+  for (auto& r : SET_ROWS) cfg.*r.val = setLimit(prefs.getInt(r.key, cfg.*r.val), r.lo, r.hi);
+}
+static void saveSettings() {            // schreibt nur, was sich geaendert hat
+  for (auto& r : SET_ROWS) if (prefs.getInt(r.key, -1) != cfg.*r.val) prefs.putInt(r.key, cfg.*r.val);
+}
+static void setProfile(int i) {
+  if (i != profile) { profile = i; mode = page = 0; }
+  redraw = true;
+}
+
+// ---------- Meldungen vom PC (caddial-auto): "APP SolidCraft" ----------
+static void handleSerial() {
+  static char line[48];
+  static size_t len = 0;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c != '\n') {
+      if (len < sizeof(line)) line[len] = c;
+      len++;                            // zu lange Zeilen zaehlen weiter und fallen unten raus
+      continue;
+    }
+    bool ok = len < sizeof(line);
+    if (ok) line[len] = 0;
+    len = 0;
+    if (!ok) continue;
+    if (!strncmp(line, "APP ", 4) && cfg.autom)
+      for (int i = 0; i < PROFILE_COUNT; i++) if (!strcmp(line + 4, PROFILES[i].name)) pending = i;
+    if (!strncmp(line, "APP ", 4) || !strcmp(line, "?")) Serial.printf("CadDial " VERSION " %s\n", PROFILES[profile].name);
+  }
+  // Nie mitten in einer Bewegung oder im Menue umschalten
+  if (pending >= 0 && screen == MAIN && !touching && !drag.active() && !wheelMod) {
+    setProfile(pending);
+    pending = -1;
+    if (!dimmed) showRing();
+  }
+}
+
 static void handleKnob(uint32_t now) {
   int s = encSteps();
   if (!s) return;
   used();
-  if (inMenu) {
-    menuSel = constrain(menuSel + s, 0, PROFILE_COUNT - 1);
+  if (screen == MENU) {                 // Zeile 0 = Einstellungen, danach die Programme
+    menuSel = constrain(menuSel + s, 0, PROFILE_COUNT);
+    redraw = true;
+    return;
+  }
+  if (screen == SETUP) {
+    if (setEdit) {
+      setChange(cfg, setSel, s);
+      ledcWrite(P_BL, setBacklight(cfg));
+      if (setSel == S_BILD) lcd.setRotation(cfg.bild);
+      showRing();
+    } else {
+      setSel = constrain(setSel + s, 0, S_COUNT - 1);
+    }
     redraw = true;
     return;
   }
@@ -206,7 +262,7 @@ static void handleKnob(uint32_t now) {
   const Mode& m = p.mode[mode];
   switch (m.type) {
     case D_WHEEL: wheel(m.mod, s * p.zoomDir, 0, now); break;
-    case D_DRAG:  wheelRelease(); drag.add(m.nav, s * KNOB_STEP, 0, now); break;
+    case D_DRAG:  wheelRelease(); drag.add(m.nav, s * KNOB_STEP * cfg.tempo / 5, 0, now); break;
     case D_KEYS: {
       letGo();
       const Key& k = s > 0 ? m.cw : m.ccw;
@@ -226,11 +282,20 @@ static void handleButton(uint32_t now) {
     if (k) { longDone = false; used(); }
     else if (!longDone) {
       letGo();
-      if (inMenu) {
-        if (profile != menuSel) { mode = page = 0; }
-        profile = menuSel;
+      if (screen == MENU && menuSel == 0) {
+        screen = SETUP;
+        setSel = 0;
+        setEdit = false;
+      } else if (screen == MENU) {
+        setProfile(menuSel - 1);
+        pending = -1;                   // die Wahl von Hand gilt
         prefs.putString("app", PROFILES[profile].name);
-        inMenu = false;
+        screen = MAIN;
+      } else if (screen == SETUP && setSel == S_BACK) {
+        screen = MAIN;
+      } else if (screen == SETUP) {
+        setEdit = !setEdit;
+        if (!setEdit) saveSettings();
       } else {
         mode = (mode + 1) % 3;
       }
@@ -241,16 +306,18 @@ static void handleButton(uint32_t now) {
   if (down && !longDone && now - t > 700) {
     longDone = true;
     letGo();
-    inMenu = !inMenu;
-    menuSel = profile;
+    if (screen == SETUP) saveSettings();
+    screen = screen == MAIN ? MENU : MAIN;
+    setEdit = false;
+    menuSel = profile + 1;
     showRing();
     redraw = true;
   }
 }
 
 static void handleTouch(uint32_t now) {
-  static bool on = false, swiping = false;
-  static int sx, sy, lx, ly, hit;
+  static bool swiping = false;
+  static int sx, sy, lx, ly, hit, rest_x, rest_y;
   static uint32_t lastSeen = 0, lastPoll = 0;
   if (now - lastPoll < 8) return;
   lastPoll = now;
@@ -259,13 +326,14 @@ static void handleTouch(uint32_t now) {
   if (touchRead(x, y)) {
     lastSeen = now;
     used();
-    if (!on) {
-      on = true; swiping = false;
+    if (!touching) {
+      touching = true; swiping = false;
+      rest_x = rest_y = 0;
       sx = lx = x; sy = ly = y;
       hit = uiHit(x, y);
-      if (!inMenu && hit >= 0) { pressedKey = hit; redraw = true; }
+      if (screen == MAIN && hit >= 0) { pressedKey = hit; redraw = true; }
     }
-    if (inMenu) return;
+    if (screen != MAIN) return;
     if (hit >= 0) {                     // Ringtaste: verrutscht der Finger, gilt sie nicht
       if (pressedKey >= 0 && uiHit(x, y) != hit) { pressedKey = -1; redraw = true; }
       return;
@@ -279,19 +347,22 @@ static void handleTouch(uint32_t now) {
       } else {
         wheelRelease();
         drag.touching = true;
-        if (x != lx || y != ly) drag.add(m.swipe, (x - lx) * SWIPE_GAIN, (y - ly) * SWIPE_GAIN, now);
+        rest_x += (x - lx) * SWIPE_GAIN * cfg.tempo;     // Rest merken, sonst ruckelt es bei wenig Tempo
+        rest_y += (y - ly) * SWIPE_GAIN * cfg.tempo;
+        int mx = rest_x / 5, my = rest_y / 5;
+        if (mx || my) { drag.add(m.swipe, mx, my, now); rest_x -= mx * 5; rest_y -= my * 5; }
         lx = x; ly = y;
       }
     }
-  } else if (on && now - lastSeen > 40) {
-    on = false;
+  } else if (touching && now - lastSeen > 40) {
+    touching = false;
     drag.touching = false;
     if (pressedKey >= 0) {
       int k = pressedKey;
       pressedKey = -1;
       redraw = true;
-      if (!inMenu) sendAction(PROFILES[profile].page[page].act[k]);
-    } else if (!inMenu && hit < 0 && !swiping && PROFILES[profile].pages > 1) {
+      if (screen == MAIN) sendAction(PROFILES[profile].page[page].act[k]);
+    } else if (screen == MAIN && hit < 0 && !swiping && PROFILES[profile].pages > 1) {
       page = (page + 1) % PROFILES[profile].pages;      // Tippen in die Mitte
       redraw = true;
     }
@@ -307,29 +378,28 @@ void setup() {
 
   mouse.begin();
   keyboard.begin(KEY_LAYOUT);
-  USB.productName("CadDial");
   USB.begin();
 
   prefs.begin("caddial");
+  loadSettings();
   String app = prefs.getString("app", "");
   for (int i = 0; i < PROFILE_COUNT; i++) if (app == PROFILES[i].name) profile = i;
 
   lcd.init();
-  lcd.setRotation(ROTATION);
+  lcd.setRotation(cfg.bild);
   lcd.fillScreen(TFT_BLACK);
   canvas.setPsram(true);
   canvas.setColorDepth(16);
   if (!canvas.createSprite(360, 360)) {
     lcd.setTextDatum(lgfx::middle_center);
     lcd.drawString("PSRAM fehlt: OPI PSRAM einstellen", 180, 180);
-    ledcAttach(P_BL, 5000, 8); ledcWrite(P_BL, 160);
+    ledcAttach(P_BL, 5000, 8); ledcWrite(P_BL, setBacklight(cfg));
     while (true) delay(1000);
   }
   ledcAttach(P_BL, 5000, 8);
-  ledcWrite(P_BL, 160);
+  ledcWrite(P_BL, setBacklight(cfg));
 
   ring.begin();
-  ring.setBrightness(LED_BRIGHT);
   showRing();
 
   touchInit();
@@ -347,13 +417,15 @@ void loop() {
   handleButton(now);
   handleKnob(now);
   handleTouch(now);
+  handleSerial();
   drag.tick(millis());
   if (wheelMod && millis() - wheelTime > 250) wheelRelease();
 
   if (redraw && !drag.active()) {       // waehrend einer Bewegung nicht zeichnen
     redraw = false;
-    if (inMenu) uiMenu(canvas, menuSel);
-    else        uiMain(canvas, PROFILES[profile], mode, page, pressedKey);
+    if (screen == MENU)       uiMenu(canvas, menuSel);
+    else if (screen == SETUP) uiSetup(canvas, cfg, setSel, setEdit);
+    else                      uiMain(canvas, PROFILES[profile], mode, page, pressedKey);
     canvas.pushSprite(0, 0);
   }
   if (!dimmed && millis() - lastUse > DIM_MS) {

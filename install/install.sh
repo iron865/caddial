@@ -4,11 +4,11 @@ set -euo pipefail
 
 VER=v5.7.0
 DIR="$(cd "$(dirname "$0")" && pwd)"
-BIN="$DIR/../docs/caddial.bin"
+DOCS="$DIR/../docs"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/caddial"
 
 stop() { printf '\nFehler: %s\n' "$1" >&2; exit 1; }
-[ -f "$BIN" ] || stop "caddial.bin fehlt. Bitte das ganze Projekt herunterladen und entpacken."
+[ -f "$DOCS/caddial.bin" ] && [ -f "$DOCS/caddial-start.bin" ] || stop "caddial.bin fehlt. Bitte das ganze Projekt herunterladen und entpacken."
 
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64)          A=linux-amd64;   H=f35ac7ab299b1fcdcf2a583ef447705dcc2409c48ecf34178bb30587253b042b ;;
@@ -72,7 +72,8 @@ if [[ ! "$SAVE" =~ ^[nN] ]]; then
   echo "Sicherung: $OUT"
 fi
 
-"$TOOL" --chip esp32s3 --port "$PORT" --after hard-reset write-flash 0x0 "$BIN" \
+# Der Bereich dazwischen (0x9000) enthaelt die Einstellungen und bleibt erhalten.
+"$TOOL" --chip esp32s3 --port "$PORT" --after hard-reset write-flash 0x0 "$DOCS/caddial-start.bin" 0xe000 "$DOCS/caddial.bin" \
   || stop "Aufspielen fehlgeschlagen. BOOT halten, kurz RESET druecken, BOOT loslassen und noch einmal starten."
 echo
 echo "Fertig! Auf dem Display steht jetzt SolidCraft. Bleibt es dunkel, das Kabel einmal ab- und anstecken."

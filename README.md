@@ -26,9 +26,29 @@ Für andere Browser, oder wenn du vorher die alte Software sichern willst. Zuers
 | **Mac** | Terminal öffnen, `bash ` tippen (mit Leerzeichen), `install.sh` aus dem Ordner `install` ins Fenster ziehen, Enter. |
 | **Linux** | Terminal im Ordner `install` öffnen: `bash install.sh` |
 
-Das Skript lädt das Flashprogramm von Espressif selbst herunter und fragt nach, bevor es etwas ändert.
+Das Skript lädt das Flashprogramm von Espressif selbst herunter und fragt nach, bevor es etwas ändert. Beim Aktualisieren ab Version 1.1 bleiben deine Einstellungen erhalten.
 
 > **Achtung:** Die bisherige Software auf dem Gerät wird überschrieben. Zieh andere ESP32-Boards vorher ab.
+
+## Automatisch umschalten (freiwillig)
+
+Mit einem kleinen Hilfsprogramm am Computer wechselt CadDial von selbst zum Programm, das gerade vorne ist.
+
+| System | So richtest du es ein |
+|---|---|
+| **Linux** | Im Terminal: `curl -fsSL https://iron865.github.io/caddial/auto/install.sh \| bash` |
+| **Mac** | Derselbe Befehl im Terminal |
+| **Windows** | [caddial-auto-windows.exe](https://iron865.github.io/caddial/auto/caddial-auto-windows.exe) laden und doppelklicken. Warnt Windows: „Weitere Informationen“, dann „Trotzdem ausführen“. |
+
+Es startet danach bei jeder Anmeldung mit. **Linux mit GNOME (Ubuntu, Zorin, Fedora): nach dem Einrichten einmal ab- und wieder anmelden.**
+
+- Es schickt nur den Programmnamen über das USB-Kabel an CadDial, nichts geht ins Internet.
+- Ein Programm, das CadDial nicht kennt, ändert nichts. Wählst du am Gerät von Hand, gilt das bis zum nächsten Fensterwechsel.
+- Onshape, Tinkercad und die Webversionen im Browser erkennt es unter Windows und Linux, auf dem Mac nicht.
+- Linux: unter Wayland geht es mit GNOME ab Version 45, mit X11 auf jeder Oberfläche.
+- Abschalten: am Gerät unter Einstellungen → Automatik. Entfernen (Linux, Mac): den Befehl oben mit `bash -s uninstall` statt `bash`. Windows: `%LOCALAPPDATA%\CadDial\caddial-auto.exe uninstall`
+
+Bisher am echten Gerät nur unter Linux ausprobiert. Klappt es unter Windows oder Mac nicht, schreib bitte ein [Issue](https://github.com/iron865/caddial/issues).
 
 ## Bedienung
 
@@ -36,16 +56,30 @@ Das Skript lädt das Flashprogramm von Espressif selbst herunter und fragt nach,
 |---|---|
 | Ring drehen | Funktion des Modus: Zoom, Drehen, Schieben, Bild, Seite … |
 | Knopf kurz drücken | nächster Modus |
-| Knopf lang drücken | Programm wählen: drehen, dann drücken |
+| Knopf lang drücken | Programm oder Einstellungen wählen: drehen, dann drücken |
 | In der Mitte wischen | Ansicht drehen, verschieben oder rollen |
 | In die Mitte tippen | nächste Tastenseite |
 | Am Rand tippen | Taste auslösen |
 
-Der Mauszeiger muss über der Zeichenfläche stehen. CadDial erkennt nicht selbst, welches Programm offen ist.
+Der Mauszeiger muss über der Zeichenfläche stehen.
 
 | Zoom | Tastenseite | Programm wählen |
 |---|---|---|
 | ![Modus Zoom](docs/img/zoom.png) | ![Tastenseite Skizze](docs/img/skizze.png) | ![Programmauswahl](docs/img/menu1.png) |
+
+### Einstellungen
+
+Knopf lang drücken und ganz nach oben auf „Einstellungen“ drehen. Drücken öffnet eine Zeile, drehen ändert den Wert, noch einmal drücken speichert.
+
+| Zeile | Werte |
+|---|---|
+| Tempo | 1 bis 10, für Drehen und Schieben |
+| Richtung | Drehring normal oder umgekehrt |
+| Helligkeit | 1 bis 10, Display und Lichtring |
+| Bild | 0, 90, 180 oder 270 Grad |
+| Automatik | an oder aus |
+
+<img src="docs/img/einstellungen.png" width="240" alt="Einstellungsmenü"> <img src="docs/img/helligkeit.png" width="240" alt="Helligkeit ändern">
 
 ## Gehäuse zum Drucken
 
@@ -60,10 +94,11 @@ Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bau
 | Gerät wird nicht gefunden | Datenkabel statt Ladekabel nehmen. Sonst BOOT halten, kurz RESET drücken, BOOT loslassen. |
 | Linux: keine Berechtigung | `sudo usermod -aG dialout $USER`, dann ab- und wieder anmelden (Arch: Gruppe `uucp`) |
 | Beim Aktualisieren bricht der Browser ab | Noch einmal auf „Jetzt installieren“ klicken und „USB JTAG/serial debug unit“ wählen |
-| Bild steht schief | `ROTATION` in `CadDial.ino` ändern |
-| Ring läuft verkehrt herum | `KNOB_DIR` auf `-1` |
+| Bild steht schief | Einstellungen → Bild |
+| Ring läuft verkehrt herum | Einstellungen → Richtung |
+| Es schaltet nicht von selbst um | Einstellungen → Automatik muss an sein. Linux: `~/.local/bin/caddial-auto test` zeigt, was erkannt wird. |
 | Zeiger landet nach dem Drehen versetzt | In Windows die „Zeigerbeschleunigung“ ausschalten |
-| Y und Z vertauscht (englische Tastatur) | `KEY_LAYOUT` auf `KeyboardLayout_en_US` |
+| Y und Z vertauscht (englische Tastatur) | in `CadDial.ino` `KEY_LAYOUT` auf `KeyboardLayout_en_US` |
 | Zurück zur alten Software | Sicherung aufspielen: `esptool --chip esp32s3 write-flash 0x0 backup_….bin`. Elecrows Software gibt es [hier](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display). |
 
 ## Selbst anpassen
@@ -79,8 +114,10 @@ Tasten und Programme stehen in [`profile.h`](firmware/CadDial/profile.h). Zum Ü
 | Partition Scheme | 16M Flash (3MB APP/9.9MB FATFS) |
 | PSRAM | OPI PSRAM |
 
+Das Hilfsprogramm liegt in [`automatik`](automatik/), `bash automatik/bauen.sh` baut es für alle Systeme (braucht Go). Neue Programme trägst du dort in `apps.go` ein.
+
 ## Lizenz
 
-Der Code steht unter der [MIT-Lizenz](LICENSE). Verwendet werden [LovyanGFX](https://github.com/lovyan03/LovyanGFX), [Adafruit NeoPixel](https://github.com/adafruit/Adafruit_NeoPixel) (LGPL-3.0), [Arduino-ESP32](https://github.com/espressif/arduino-esp32) und [ESP Web Tools](https://github.com/esphome/esp-web-tools) (Apache-2.0). Die Startsequenz des Displays in `panel.h` stammt aus dem Beispielcode von Elecrow.
+Der Code steht unter der [MIT-Lizenz](LICENSE). Verwendet werden [LovyanGFX](https://github.com/lovyan03/LovyanGFX), [Adafruit NeoPixel](https://github.com/adafruit/Adafruit_NeoPixel) (LGPL-3.0), [Arduino-ESP32](https://github.com/espressif/arduino-esp32) und [ESP Web Tools](https://github.com/esphome/esp-web-tools) (Apache-2.0), im Hilfsprogramm [go.bug.st/serial](https://github.com/bugst/go-serial) und [xgb](https://github.com/jezek/xgb) (BSD). Die Startsequenz des Displays in `panel.h` stammt aus dem Beispielcode von Elecrow.
 
 CadDial ist ein privates Projekt und gehört nicht zu Elecrow oder den Herstellern der genannten Programme.
