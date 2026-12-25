@@ -44,7 +44,7 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.2.0"
+#define VERSION "1.3.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -170,7 +170,7 @@ static void touchInit() {
 // ---------- Hilfen ----------
 static void showRing() {
   ring.setBrightness(setRing(cfg));
-  ring.fill(screen != MAIN ? 0x303030 : MODE_RGB[mode]);
+  ring.fill(screen != MAIN ? 0x303030 : ringColor(PROFILES[profile].rgb));
   ring.show();
 }
 static void used() {

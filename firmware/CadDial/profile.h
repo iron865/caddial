@@ -29,12 +29,14 @@ struct Mode {                                    // was der Drehring macht
 struct Page { const char* name; Action act[6]; };  // Felder im Uhrzeigersinn, 0 = oben
 struct Profile {
   const char* name;
+  uint32_t rgb;                                  // Farbe des Programmlogos fuer den Lichtring
   int8_t zoomDir;                                // -1, falls das Rad verkehrt herum wirkt
   Mode mode[3];
   const Page* page;
   uint8_t pages;
 };
 
+// Farben der drei Modi auf dem Display
 static const uint32_t MODE_RGB[3] = {0x2FA8FF, 0xFF8A2B, 0x3DDC84};
 
 // ---------- Bausteine ----------
@@ -235,36 +237,36 @@ static constexpr Nav ORB_LEFT = {0, MOUSE_LEFT, 0};
 #define VERLAUF_YS KEYS_SCR("Undo", C, 'y', C, 'z')
 
 static const Profile PROFILES[] = {
-  {"SolidCraft",   1, M_3D(ORB_SHIFT, PAN_MID), PAGES(P_SOLID)},
-  {"CADCraft",     1, {WHEEL("Zoom", 0, PAN_MID), DRAGM("Schieben", PAN_MID), VERLAUF_Z}, PAGES(P_CADCRAFT)},
-  {"PhotoCraft",   1, {WHEEL("Zoom", A, PAN_MID), WHEEL_SCR("Rollen", 0), VERLAUF_Z}, PAGES(P_PHOTO)},
-  {"VectorCraft",  1, {WHEEL("Zoom", A, PAN_MID), WHEEL_SCR("Rollen", 0), VERLAUF_Z}, PAGES(P_VECTOR)},
-  {"FilmCraft",    1, {KEYS_SCR("Bild", 0, KEY_RIGHT_ARROW, 0, KEY_LEFT_ARROW),
+  {"SolidCraft",   0x1878E8, 1, M_3D(ORB_SHIFT, PAN_MID), PAGES(P_SOLID)},
+  {"CADCraft",     0x14A3C7, 1, {WHEEL("Zoom", 0, PAN_MID), DRAGM("Schieben", PAN_MID), VERLAUF_Z}, PAGES(P_CADCRAFT)},
+  {"PhotoCraft",   0x2F7BF5, 1, {WHEEL("Zoom", A, PAN_MID), WHEEL_SCR("Rollen", 0), VERLAUF_Z}, PAGES(P_PHOTO)},
+  {"VectorCraft",  0xE8573F, 1, {WHEEL("Zoom", A, PAN_MID), WHEEL_SCR("Rollen", 0), VERLAUF_Z}, PAGES(P_VECTOR)},
+  {"FilmCraft",    0x8B5CF6, 1, {KEYS_SCR("Bild", 0, KEY_RIGHT_ARROW, 0, KEY_LEFT_ARROW),
                        KEYS_SCR("Schnitt", 0, KEY_DOWN_ARROW, 0, KEY_UP_ARROW), VERLAUF_ZS}, PAGES(P_FILM)},
-  {"LightCraft",   1, {KEYS("Foto", 0, KEY_RIGHT_ARROW, 0, KEY_LEFT_ARROW, PAN_MID),
+  {"LightCraft",   0xF2A516, 1, {KEYS("Foto", 0, KEY_RIGHT_ARROW, 0, KEY_LEFT_ARROW, PAN_MID),
                        WHEEL("Zoom", C, PAN_MID), VERLAUF_Z}, PAGES(P_LIGHT)},
-  {"EffectCraft",  1, {KEYS("Bild", 0, KEY_PAGE_DOWN, 0, KEY_PAGE_UP, PAN_MID),
+  {"EffectCraft",  0xE0368F, 1, {KEYS("Bild", 0, KEY_PAGE_DOWN, 0, KEY_PAGE_UP, PAN_MID),
                        WHEEL("Zoom", 0, PAN_MID), VERLAUF_Z}, PAGES(P_EFFECT)},
-  {"AniCraft",     1, {KEYS("Bild", 0, '.', 0, ',', PAN_MID),
+  {"AniCraft",     0xDAC604, 1, {KEYS("Bild", 0, '.', 0, ',', PAN_MID),
                        WHEEL("Zoom", C, PAN_MID), KEYS("Undo", C, 'y', C, 'z', PAN_MID)}, PAGES(P_ANI)},
-  {"DesignCraft",  1, {WHEEL("Zoom", A, PAN_MID), KEYS("Seite", S, KEY_PAGE_DOWN, S, KEY_PAGE_UP, PAN_MID),
+  {"DesignCraft",  0x7BB51C, 1, {WHEEL("Zoom", A, PAN_MID), KEYS("Seite", S, KEY_PAGE_DOWN, S, KEY_PAGE_UP, PAN_MID),
                        VERLAUF_Z}, PAGES(P_DESIGN)},
-  {"FigCraft",     1, {WHEEL("Zoom", C, PAN_MID), WHEEL_SCR("Rollen", 0), VERLAUF_Z}, PAGES(P_FIG)},
-  {"TextureCraft", 1, M_3D(ORB_ALT, PAN_ALT), PAGES(P_TEXTURE)},
-  {"MaterialCraft", 1, {WHEEL("Zoom", 0, PAN_MID), DRAGM("3D", ORB_LEFT),
+  {"FigCraft",     0x02DA96, 1, {WHEEL("Zoom", C, PAN_MID), WHEEL_SCR("Rollen", 0), VERLAUF_Z}, PAGES(P_FIG)},
+  {"TextureCraft", 0xC2672B, 1, M_3D(ORB_ALT, PAN_ALT), PAGES(P_TEXTURE)},
+  {"MaterialCraft", 0x178A9C, 1, {WHEEL("Zoom", 0, PAN_MID), DRAGM("3D", ORB_LEFT),
                        KEYS("Undo", C, 'y', C, 'z', PAN_MID)}, PAGES(P_MATERIAL)},
-  {"SoundCraft",   1, {WHEEL_SCR("Zoom", C), WHEEL_SCR("Rollen", 0), VERLAUF_ZS}, PAGES(P_SOUND)},
-  {"WordCraft",    1, {WHEEL_SCR("Rollen", 0), WHEEL_SCR("Zoom", C), VERLAUF_YS}, PAGES(P_WORD)},
-  {"DeckCraft",    1, {KEYS_SCR("Folie", 0, KEY_PAGE_DOWN, 0, KEY_PAGE_UP), WHEEL_SCR("Zoom", C), VERLAUF_YS},
+  {"SoundCraft",   0x14A9C4, 1, {WHEEL_SCR("Zoom", C), WHEEL_SCR("Rollen", 0), VERLAUF_ZS}, PAGES(P_SOUND)},
+  {"WordCraft",    0x3B5BDB, 1, {WHEEL_SCR("Rollen", 0), WHEEL_SCR("Zoom", C), VERLAUF_YS}, PAGES(P_WORD)},
+  {"DeckCraft",    0xF26B1D, 1, {KEYS_SCR("Folie", 0, KEY_PAGE_DOWN, 0, KEY_PAGE_UP), WHEEL_SCR("Zoom", C), VERLAUF_YS},
                       PAGES(P_DECK)},
-  {"GridCraft",    1, {WHEEL_SCR("Rollen", 0), WHEEL_SCR("Zoom", C),
+  {"GridCraft",    0x1F9D55, 1, {WHEEL_SCR("Rollen", 0), WHEEL_SCR("Zoom", C),
                        KEYS_SCR("Blatt", C, KEY_PAGE_DOWN, C, KEY_PAGE_UP)}, PAGES(P_GRID)},
-  {"PdfCraft",     1, {WHEEL_SCR("Rollen", 0), WHEEL_SCR("Zoom", C), VERLAUF_ZS}, PAGES(P_PDF)},
-  {"StencilCraft", 1, {WHEEL("Zoom", 0, PAN_MID), DRAGM("Schieben", PAN_MID), VERLAUF_Z}, PAGES(P_STENCIL)},
-  {"CraftAnything", 1, {WHEEL_SCR("Rollen", 0), WHEEL_SCR("Rollen", 0), VERLAUF_ZS}, PAGES(P_ANYTHING)},
-  {"Fusion",       1, M_3D(ORB_SHIFT, PAN_MID), PAGES(P_FUSION)},
-  {"FreeCAD",      1, M_3D(ORB_FREEC, PAN_MID), PAGES(P_FREECAD)},
-  {"Onshape",      1, M_3D(ORB_RIGHT, PAN_MID), PAGES(P_ONSHAPE)},
-  {"Tinkercad",    1, M_3D(ORB_RIGHT, PAN_MID), PAGES(P_TINKER)},
+  {"PdfCraft",     0xB70228, 1, {WHEEL_SCR("Rollen", 0), WHEEL_SCR("Zoom", C), VERLAUF_ZS}, PAGES(P_PDF)},
+  {"StencilCraft", 0x702387, 1, {WHEEL("Zoom", 0, PAN_MID), DRAGM("Schieben", PAN_MID), VERLAUF_Z}, PAGES(P_STENCIL)},
+  {"CraftAnything", 0x4E7BFB, 1, {WHEEL_SCR("Rollen", 0), WHEEL_SCR("Rollen", 0), VERLAUF_ZS}, PAGES(P_ANYTHING)},
+  {"Fusion",       0xFF6A00, 1, M_3D(ORB_SHIFT, PAN_MID), PAGES(P_FUSION)},
+  {"FreeCAD",      0xCB333B, 1, M_3D(ORB_FREEC, PAN_MID), PAGES(P_FREECAD)},
+  {"Onshape",      0x64BC4F, 1, M_3D(ORB_RIGHT, PAN_MID), PAGES(P_ONSHAPE)},
+  {"Tinkercad",    0xFB4725, 1, M_3D(ORB_RIGHT, PAN_MID), PAGES(P_TINKER)},
 };
 static constexpr int PROFILE_COUNT = sizeof(PROFILES) / sizeof(PROFILES[0]);

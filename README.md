@@ -63,6 +63,8 @@ Bisher am echten Gerät nur unter Linux ausprobiert. Klappt es unter Windows ode
 
 Der Mauszeiger muss über der Zeichenfläche stehen.
 
+Der Lichtring leuchtet in der Logofarbe des gewählten Programms, z. B. PhotoCraft blau, LightCraft gelb, FilmCraft lila. Welcher Modus aktiv ist, zeigt die Farbe auf dem Display.
+
 | Zoom | Tastenseite | Programm wählen |
 |---|---|---|
 | ![Modus Zoom](docs/img/zoom.png) | ![Tastenseite Skizze](docs/img/skizze.png) | ![Programmauswahl](docs/img/menu1.png) |
@@ -109,7 +111,7 @@ Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bau
 
 ## Selbst anpassen
 
-Tasten und Programme stehen in [`profile.h`](firmware/CadDial/profile.h). Zum Übersetzen den Ordner `firmware/CadDial` in der Arduino IDE öffnen, dazu ESP32-Paket 3.3.8, LovyanGFX 1.3.2 und Adafruit NeoPixel 1.16.0 installieren.
+Tasten, Programme und ihre Ringfarben stehen in [`profile.h`](firmware/CadDial/profile.h). Zum Übersetzen den Ordner `firmware/CadDial` in der Arduino IDE öffnen, dazu ESP32-Paket 3.3.8, LovyanGFX 1.3.2 und Adafruit NeoPixel 1.16.0 installieren.
 
 | Werkzeuge | Wert |
 |---|---|
