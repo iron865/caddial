@@ -60,3 +60,11 @@ if ($save -notmatch '^[nN]') {
 & $tool --chip esp32s3 --port $port --after hard-reset write-flash 0x0 $boot 0xe000 $bin
 if ($LASTEXITCODE -ne 0) { Stop-Install 'Aufspielen fehlgeschlagen. BOOT halten, kurz RESET druecken, BOOT loslassen und noch einmal starten.' }
 Write-Host "`nFertig! Auf dem Display steht jetzt SolidCraft. Bleibt es dunkel, das Kabel einmal ab- und anstecken." -ForegroundColor Green
+
+# Freiwillig: Hilfsprogramm fuer die Automatik und die Claude-Anzeige
+$auto = Join-Path $PSScriptRoot '..\docs\auto\caddial-auto-windows.exe'
+if (-not (Test-Path $auto)) { exit 0 }
+Write-Host "`nDas kleine Hilfsprogramm schaltet CadDial auf das offene Programm um und zeigt,"
+Write-Host 'was Claude Code gerade macht. Dafuer traegt es sich auch bei Claude Code ein.'
+if ((Read-Host 'Hilfsprogramm einrichten? [J/n]') -match '^[nN]') { exit 0 }
+Start-Process -FilePath $auto -ArgumentList 'install' -Wait

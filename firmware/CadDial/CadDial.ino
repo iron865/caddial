@@ -10,6 +10,7 @@
      Wischen (Mitte)   Ansicht drehen, schieben oder rollen
      Tippen (Mitte)    naechste Tastenseite
      Tippen (Rand)     Taste ausloesen
+     3x tippen (Mitte) Claude-Anzeige an und aus, geht auch mit dem Knopf
 
    Arduino IDE: ESP32-Paket 3.3.8, Bibliotheken LovyanGFX (1.3.2)
    und Adafruit NeoPixel (1.16.0)
@@ -41,10 +42,11 @@
 #include "drag.h"
 #include "settings.h"
 #include "ui.h"
+#include "claude.h"
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.2.0"
+#define VERSION "1.3.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -114,10 +116,11 @@ static Drag<UsbHid> drag(hid);
 static int mode = 0, page = 0, profile = 0, menuSel = 0, pressedKey = -1;
 static uint8_t wheelMod = 0;            // beim Rollen gehaltene Zusatztasten
 static uint32_t wheelTime = 0;
-static enum { MAIN, MENU, SETUP } screen = MAIN;
+static enum { MAIN, MENU, SETUP, CLAUDE } screen = MAIN;
+static Claude claude;                   // letzte Meldung von Claude Code
 static Settings cfg;
 static int setSel = 0, pending = -1;    // pending: vom PC gemeldetes Programm
-static bool setEdit = false, touching = false, redraw = true, dimmed = false;
+static bool setEdit = false, touching = false, tapBlocked = false, keyDown = false, redraw = true, dimmed = false;
 static uint32_t lastUse = 0;
 
 // ---------- Drehring ----------
@@ -170,7 +173,10 @@ static void touchInit() {
 // ---------- Hilfen ----------
 static void showRing() {
   ring.setBrightness(setRing(cfg));
-  ring.fill(screen != MAIN ? 0x303030 : MODE_RGB[mode]);
+  if (screen == CLAUDE)
+    for (int i = 0; i < P_LED_N; i++) ring.setPixelColor(i, claudeRing(claudeNow(claude, millis()), i, millis()));
+  else
+    ring.fill(screen != MAIN ? 0x303030 : MODE_RGB[mode]);
   ring.show();
 }
 static void used() {
@@ -214,9 +220,34 @@ static void setProfile(int i) {
   redraw = true;
 }
 
+// ---------- Dreimal tippen oder druecken: Claude-Anzeige an und aus ----------
+// Die ersten beiden Male wirken noch wie sonst (naechste Seite, naechster Modus).
+// Darum wird der Stand von vorher gemerkt und beim dritten Mal zurueckgeholt.
+static struct { int profile, mode, page; uint32_t last; } before;
+static void remember(uint32_t now) {
+  if (now - before.last > 600) before = {profile, mode, page, now};
+  before.last = now;
+}
+static bool toggleClaude(Triple& t, uint32_t now) {
+  static uint32_t done = 0;
+  if (!t.hit(now)) return false;
+  if (now - done < 700) return true;    // Finger und Knopf haben beide gezaehlt
+  done = now;
+  letGo();
+  if (before.profile == profile) { mode = before.mode; page = before.page; }
+  screen = screen == CLAUDE ? MAIN : CLAUDE;
+  showRing();
+  redraw = true;
+  return true;
+}
+
+#ifdef TEST_AUS
+static uint32_t slowest = 0;
+#endif
+
 // ---------- Meldungen vom PC (caddial-auto): "APP SolidCraft" ----------
 static void handleSerial() {
-  static char line[48];
+  static char line[96];
   static size_t len = 0;
   while (Serial.available()) {
     char c = Serial.read();
@@ -231,11 +262,20 @@ static void handleSerial() {
     if (!ok) continue;
     if (!strncmp(line, "APP ", 4) && cfg.autom)
       for (int i = 0; i < PROFILE_COUNT; i++) if (!strcmp(line + 4, PROFILES[i].name)) pending = i;
+    if (!strncmp(line, "CLAUDE ", 7)) {
+      char old = claudeNow(claude, millis());
+      if (claudeParse(line, claude, millis()) && screen == CLAUDE) {
+        if (claude.code != old) used();
+        redraw = true;
+      }
+    }
 #ifdef TEST_AUS
+    if (!strcmp(line, "3X")) { static Triple t; for (int i = 0; i < 3; i++) { remember(millis()); toggleClaude(t, millis()); } Serial.printf("CadDial Anzeige %d Modus %d Seite %d\n", screen, mode, page); }
     if (!strcmp(line, "AUS")) powerOff();
+    if (!strcmp(line, "ZEIT")) { Serial.printf("CadDial laengster Durchlauf %u us\n", (unsigned)slowest); slowest = 0; }
     if (!strcmp(line, "WACH")) Serial.printf("CadDial wach %d\n", prefs.getInt("wach", -1));
 #endif
-    if (!strncmp(line, "APP ", 4) || !strcmp(line, "?")) Serial.printf("CadDial " VERSION " %s\n", PROFILES[profile].name);
+    if (!strncmp(line, "APP ", 4) || !strncmp(line, "CLAUDE ", 7) || !strcmp(line, "?")) Serial.printf("CadDial " VERSION " %s\n", PROFILES[profile].name);
   }
   // Nie mitten in einer Bewegung oder im Menue umschalten
   if (pending >= 0 && screen == MAIN && !touching && !drag.active() && !wheelMod) {
@@ -266,6 +306,7 @@ static void handleKnob(uint32_t now) {
     redraw = true;
     return;
   }
+  if (screen == CLAUDE) return;         // dort hat der Ring keine Aufgabe
   const Profile& p = PROFILES[profile];
   const Mode& m = p.mode[mode];
   switch (m.type) {
@@ -315,15 +356,24 @@ static void powerOff() {
 }
 
 static void handleButton(uint32_t now) {
+  static Triple three;
   static bool down = false, longDone = false;
   static uint32_t t = 0;
   bool k = digitalRead(P_KEY) == LOW;
   if (k != down && now - t > 25) {      // entprellt
     t = now;
-    down = k;
-    if (k) { longDone = false; used(); }
-    else if (!longDone) {
+    down = keyDown = k;
+    if (k) {
+      longDone = false;
+      used();
+      tapBlocked = true;                // der Finger drueckt den Knopf, er tippt nicht
+      if (pressedKey >= 0) { pressedKey = -1; redraw = true; }
+    } else if (!longDone) {
       letGo();
+      if (screen == MAIN || screen == CLAUDE) {
+        remember(now);
+        if (toggleClaude(three, now)) return;
+      }
       if (screen == MENU && menuSel == M_OFF) powerOff();
       if (screen == MENU && menuSel == M_SETUP) {
         screen = SETUP;
@@ -339,7 +389,7 @@ static void handleButton(uint32_t now) {
       } else if (screen == SETUP) {
         setEdit = !setEdit;
         if (!setEdit) saveSettings();
-      } else {
+      } else if (screen == MAIN) {
         mode = (mode + 1) % 3;
       }
       showRing();
@@ -360,21 +410,26 @@ static void handleButton(uint32_t now) {
 
 static void handleTouch(uint32_t now) {
   static bool swiping = false;
-  static int sx, sy, lx, ly, hit, rest_x, rest_y;
-  static uint32_t lastSeen = 0, lastPoll = 0;
+  static int sx, sy, lx, ly, hit, rest_x, rest_y, ex, ey, misses = 0;
+  static uint32_t lastSeen = 0, lastPoll = 0, since = 0;
+  static Triple three;
   if (now - lastPoll < 8) return;
   lastPoll = now;
 
   int x, y;
   if (touchRead(x, y)) {
     lastSeen = now;
+    misses = 0;
+    ex = x; ey = y;
     used();
     if (!touching) {
       touching = true; swiping = false;
       rest_x = rest_y = 0;
+      since = now;
+      tapBlocked = keyDown;
       sx = lx = x; sy = ly = y;
       hit = uiHit(x, y);
-      if (screen == MAIN && hit >= 0) { pressedKey = hit; redraw = true; }
+      if (screen == MAIN && hit >= 0 && !tapBlocked) { pressedKey = hit; redraw = true; }
     }
     if (screen != MAIN) return;
     if (hit >= 0) {                     // Ringtaste: verrutscht der Finger, gilt sie nicht
@@ -397,9 +452,16 @@ static void handleTouch(uint32_t now) {
         lx = x; ly = y;
       }
     }
-  } else if (touching && now - lastSeen > 40) {
+  } else if (touching && ++misses >= 2 && now - lastSeen > 40) {
     touching = false;
     drag.touching = false;
+    if (tapBlocked) return;
+    // Beim schnellen Tippen verrutscht der Finger leicht, das zaehlt trotzdem
+    bool tap = lastSeen - since < 350 && abs(ex - sx) + abs(ey - sy) < 24;
+    if (tap && (screen == CLAUDE || (screen == MAIN && hit < 0))) {
+      remember(now);
+      if (toggleClaude(three, now)) return;
+    }
     if (pressedKey >= 0) {
       int k = pressedKey;
       pressedKey = -1;
@@ -456,6 +518,11 @@ void setup() {
 }
 
 void loop() {
+#ifdef TEST_AUS
+  static uint32_t began = 0;
+  if (began && micros() - began > slowest) slowest = micros() - began;
+  began = micros();
+#endif
   uint32_t now = millis();
   handleButton(now);
   handleKnob(now);
@@ -464,10 +531,29 @@ void loop() {
   drag.tick(millis());
   if (wheelMod && millis() - wheelTime > 250) wheelRelease();
 
+  if (screen == CLAUDE) {
+    static uint32_t frame = 0, second = 0;
+    char c = claudeNow(claude, now);
+    if (claudeWorks(c) || c == 'Q') used();                  // bleibt hell, solange etwas passiert
+    if (now / 1000 != second) { second = now / 1000; redraw = true; }     // die Uhr laeuft
+    if (!redraw && now - frame > 70) {                       // nur die Figur neu zeichnen
+      frame = now;
+      canvas.setClipRect(CL_X, CL_Y, CL_W, CL_H);
+      lcd.setClipRect(CL_X, CL_Y, CL_W, CL_H);
+      canvas.fillRect(CL_X, CL_Y, CL_W, CL_H, TFT_BLACK);
+      claudeFigure(canvas, c, now);
+      canvas.pushSprite(0, 0);
+      canvas.clearClipRect();
+      lcd.clearClipRect();
+      if (!dimmed) showRing();
+    }
+  }
+
   if (redraw && !drag.active()) {       // waehrend einer Bewegung nicht zeichnen
     redraw = false;
     if (screen == MENU)       uiMenu(canvas, menuSel);
     else if (screen == SETUP) uiSetup(canvas, cfg, setSel, setEdit);
+    else if (screen == CLAUDE) uiClaude(canvas, claude, now);
     else                      uiMain(canvas, PROFILES[profile], mode, page, pressedKey);
     canvas.pushSprite(0, 0);
   }

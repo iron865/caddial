@@ -77,3 +77,19 @@ fi
   || stop "Aufspielen fehlgeschlagen. BOOT halten, kurz RESET druecken, BOOT loslassen und noch einmal starten."
 echo
 echo "Fertig! Auf dem Display steht jetzt SolidCraft. Bleibt es dunkel, das Kabel einmal ab- und anstecken."
+
+# Freiwillig: Hilfsprogramm fuer die Automatik und die Claude-Anzeige
+case "$A" in
+  linux-amd64) H=linux-amd64 ;; linux-aarch64) H=linux-arm64 ;;
+  macos-arm64) H=darwin-arm64 ;; *) H=darwin-amd64 ;;
+esac
+[ -f "$DOCS/auto/caddial-auto-$H" ] || exit 0
+echo
+echo "Das kleine Hilfsprogramm schaltet CadDial auf das offene Programm um und zeigt,"
+echo "was Claude Code gerade macht. Dafuer traegt es sich auch bei Claude Code ein."
+read -r -p "Hilfsprogramm einrichten? [J/n] " HELP
+[[ "$HELP" =~ ^[nN] ]] && exit 0
+TMP="$(mktemp -d)"
+cat "$DOCS/auto/caddial-auto-$H" > "$TMP/caddial-auto"
+chmod +x "$TMP/caddial-auto"
+"$TMP/caddial-auto" install

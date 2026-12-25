@@ -42,13 +42,25 @@ Mit einem kleinen Hilfsprogramm am Computer wechselt CadDial von selbst zum Prog
 
 Es startet danach bei jeder Anmeldung mit. **Linux mit GNOME (Ubuntu, Zorin, Fedora): nach dem Einrichten einmal ab- und wieder anmelden.**
 
-- Es schickt nur den Programmnamen über das USB-Kabel an CadDial, nichts geht ins Internet.
+- Es schickt nur den Programmnamen und den Stand von Claude Code über das USB-Kabel an CadDial, nichts geht ins Internet.
 - Ein Programm, das CadDial nicht kennt, ändert nichts. Wählst du am Gerät von Hand, gilt das bis zum nächsten Fensterwechsel.
 - Onshape, Tinkercad und die Webversionen im Browser erkennt es unter Windows und Linux, auf dem Mac nicht.
 - Linux: unter Wayland geht es mit GNOME ab Version 45, mit X11 auf jeder Oberfläche.
 - Abschalten: am Gerät unter Einstellungen → Automatik. Entfernen (Linux, Mac): den Befehl oben mit `bash -s uninstall` statt `bash`. Windows: `%LOCALAPPDATA%\CadDial\caddial-auto.exe uninstall`
 
 Bisher am echten Gerät nur unter Linux ausprobiert. Klappt es unter Windows oder Mac nicht, schreib bitte ein [Issue](https://github.com/iron865/caddial/issues).
+
+## Claude-Anzeige
+
+Dreimal schnell hintereinander in die Mitte tippen (oder dreimal den Knopf drücken): Ein kleiner Roboter zeigt, was [Claude Code](https://code.claude.com/docs/en/overview) am Computer gerade macht, also denken, lesen, schreiben, suchen oder einen Befehl ausführen. Er zeigt auch, wie lange es dauert, wann Claude auf dich wartet und wann es fertig ist. Noch einmal dreimal tippen, und du bist zurück.
+
+<img src="docs/img/claude_schreibt.png" width="200" alt="Claude schreibt"> <img src="docs/img/claude_wartet.png" width="200" alt="Claude wartet auf dich"> <img src="docs/img/claude_fertig.png" width="200" alt="Claude ist fertig">
+
+- Dafür muss das Hilfsprogramm aus dem Abschnitt oben eingerichtet sein. Starte Claude Code danach einmal neu.
+- Es geht mit Claude Code im Terminal, in VS Code und JetBrains und im Code-Tab der Desktop-App, solange die Sitzung auf diesem Computer läuft. Normale Chats und Sitzungen in der Cloud sieht es nicht.
+- Das Hilfsprogramm trägt sich als „Hook“ in `~/.claude/settings.json` ein. Die alte Datei bleibt als `settings.json.vor-caddial` liegen, beim Entfernen wird der Eintrag wieder gelöscht.
+- Angezeigt werden Dateiname, Suchbegriff oder die kurze Beschreibung des Schritts, nie der ganze Befehl. Alles bleibt auf deinem Computer.
+- Nach einer erteilten Erlaubnis steht „Wartet auf dich“ noch da, bis der Schritt fertig ist. Claude Code meldet die Freigabe nicht.
 
 ## Bedienung
 
@@ -59,6 +71,7 @@ Bisher am echten Gerät nur unter Linux ausprobiert. Klappt es unter Windows ode
 | Knopf lang drücken | Programm, Einstellungen oder Ausschalten wählen: drehen, dann drücken |
 | In der Mitte wischen | Ansicht drehen, verschieben oder rollen |
 | In die Mitte tippen | nächste Tastenseite |
+| 3-mal schnell in die Mitte tippen oder den Knopf drücken | Claude-Anzeige an und aus |
 | Am Rand tippen | Taste auslösen |
 
 Der Mauszeiger muss über der Zeichenfläche stehen.
@@ -103,6 +116,8 @@ Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bau
 | Bild steht schief | Einstellungen → Bild |
 | Ring läuft verkehrt herum | Einstellungen → Richtung |
 | Es schaltet nicht von selbst um | Einstellungen → Automatik muss an sein. Linux: `~/.local/bin/caddial-auto test` zeigt, was erkannt wird. |
+| Claude-Anzeige meldet „Kein Kontakt“ | Hilfsprogramm einrichten (ab Version 1.3) oder das Kabel neu einstecken. |
+| Claude-Anzeige bleibt auf „Bereit“ | Claude Code neu starten. Es muss schon einmal gelaufen sein, bevor du das Hilfsprogramm einrichtest. |
 | Zeiger landet nach dem Drehen versetzt | In Windows die „Zeigerbeschleunigung“ ausschalten |
 | Y und Z vertauscht (englische Tastatur) | in `CadDial.ino` `KEY_LAYOUT` auf `KeyboardLayout_en_US` |
 | Zurück zur alten Software | Sicherung aufspielen: `esptool --chip esp32s3 write-flash 0x0 backup_….bin`. Elecrows Software gibt es [hier](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display). |

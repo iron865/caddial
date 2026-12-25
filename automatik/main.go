@@ -1,32 +1,50 @@
-// caddial-auto meldet dem CadDial, welches Programm gerade vorne ist.
-// Ohne Angabe: einrichten. Sonst: run | test | uninstall
+// caddial-auto meldet dem CadDial, welches Programm gerade vorne ist und was Claude Code macht.
+// Ohne Angabe: einrichten. Sonst: run | test | uninstall. "claude" ruft nur Claude Code auf.
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"go.bug.st/serial"
 )
 
-const version = "1.1.0"
+const version = "1.3.0"
 
 func main() {
 	befehl := "install"
 	if len(os.Args) > 1 {
 		befehl = os.Args[1]
+	} else if os.Getenv("CLAUDE_PROJECT_DIR") != "" && os.Getenv("CLAUDECODE") == "" {
+		befehl = "claude" // altes Claude Code laesst "args" weg: dann keinesfalls neu einrichten
 	}
 	switch befehl {
+	case "claude":
+		claudeEreignis(os.Stdin, claudeOrdner(), time.Now())
 	case "install":
 		text, err := einrichten()
 		if err != nil {
 			melde("Einrichten fehlgeschlagen: "+err.Error(), true)
 			os.Exit(1)
 		}
+		switch err := claudeEintragen(programmpfad()); {
+		case err == nil:
+			text += "\n\nClaude-Anzeige: eingerichtet. Starte Claude Code einmal neu, dann tippe dreimal auf die Mitte des Displays."
+		case errors.Is(err, errKeinClaude):
+			text += "\n\nClaude-Anzeige: uebersprungen, Claude Code ist auf diesem Computer nicht eingerichtet."
+		default:
+			text += "\n\nClaude-Anzeige: nicht eingerichtet. " + err.Error()
+		}
 		melde(text, false)
 	case "uninstall":
+		if err := claudeEintragen(""); err != nil && !errors.Is(err, errKeinClaude) {
+			melde("Entfernen fehlgeschlagen: "+err.Error(), true)
+			os.Exit(1)
+		}
 		if err := entfernen(); err != nil {
 			melde("Entfernen fehlgeschlagen: "+err.Error(), true)
 			os.Exit(1)
@@ -46,7 +64,9 @@ func main() {
 }
 
 func laufen() {
-	var port, letztes string
+	var port, letztes, gemeldet string
+	var kannClaude bool
+	var gemeldetUm time.Time
 	stumm := map[string]bool{} // Geraete, die kein CadDial sind
 	var naechsteSuche time.Time
 	for ; ; time.Sleep(400 * time.Millisecond) {
@@ -68,9 +88,10 @@ func laufen() {
 				if port != "" || stumm[p] {
 					continue
 				}
-				switch ok, err := sende(p, "?"); {
-				case ok:
-					port, letztes = p, ""
+				switch antwort, err := sende(p, "?"); {
+				case antwort != "":
+					port, letztes, gemeldet = p, "", ""
+					kannClaude = abFassung(antwort, 1, 3)
 				case err == nil:
 					stumm[p] = true
 				}
@@ -78,6 +99,20 @@ func laufen() {
 		}
 		if port == "" {
 			continue
+		}
+		if kannClaude {
+			// Nur bei einer Aenderung senden, waehrend der Arbeit aber mindestens alle 20 s:
+			// Daran erkennt das Geraet, dass die Anzeige noch stimmt.
+			zustand, sek, schritte, text := claudeStand(claudeOrdner(), time.Now())
+			neu := fmt.Sprintf("%s\x00%d\x00%s", zustand, schritte, text)
+			lebt := (arbeitet(zustand) || zustand == "Q") && time.Since(gemeldetUm) > 20*time.Second
+			if neu != gemeldet || lebt {
+				if antwort, _ := sende(port, fmt.Sprintf("CLAUDE %s %d %d %s", zustand, sek, schritte, text)); antwort == "" {
+					port = ""
+					continue
+				}
+				gemeldet, gemeldetUm = neu, time.Now()
+			}
 		}
 		f, err := aktiv()
 		if err != nil {
@@ -88,7 +123,7 @@ func laufen() {
 			continue
 		}
 		if name != "" {
-			if ok, _ := sende(port, "APP "+name); !ok {
+			if antwort, _ := sende(port, "APP "+name); antwort == "" {
 				port = "" // naechste Suche prueft das Geraet neu
 				continue
 			}
@@ -97,36 +132,45 @@ func laufen() {
 	}
 }
 
+// abFassung prueft die Antwort "CadDial 1.3.0 SolidCraft".
+func abFassung(antwort string, haupt, neben int) bool {
+	var h, n int
+	if _, err := fmt.Sscanf(antwort, "CadDial %d.%d", &h, &n); err != nil {
+		return false
+	}
+	return h > haupt || h == haupt && n >= neben
+}
+
 // sende oeffnet den Anschluss nur kurz, damit er zum Aufspielen frei bleibt.
-// ok = ein CadDial hat geantwortet. err = Anschluss gerade nicht benutzbar.
-func sende(port, zeile string) (bool, error) {
+// Leere Antwort ohne Fehler = kein CadDial. err = Anschluss gerade nicht benutzbar.
+func sende(port, zeile string) (string, error) {
 	s, err := serial.Open(port, &serial.Mode{BaudRate: 115200})
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	defer s.Close()
 	if _, err = s.Write([]byte(zeile + "\n")); err != nil {
-		return false, err
+		return "", err
 	}
 	s.SetReadTimeout(100 * time.Millisecond)
 	antwort, puffer := "", make([]byte, 64)
 	for ende := time.Now().Add(800 * time.Millisecond); time.Now().Before(ende); {
 		n, err := s.Read(puffer)
 		if err != nil {
-			return false, err
+			return "", err
 		}
 		antwort += string(puffer[:n])
 		if len(antwort) >= 8 && antwort[:8] == "CadDial " && antwort[len(antwort)-1] == '\n' {
-			return true, nil
+			return strings.TrimSpace(antwort), nil
 		}
 	}
-	return false, nil
+	return "", nil
 }
 
 func testen() {
 	for _, p := range ports() {
-		ok, err := sende(p, "?")
-		fmt.Printf("Anschluss %s: CadDial=%v Fehler=%v\n", p, ok, err)
+		antwort, err := sende(p, "?")
+		fmt.Printf("Anschluss %s: Antwort=%q Fehler=%v\n", p, antwort, err)
 	}
 	fmt.Println("Wechsle jetzt das Fenster. Beenden mit Strg+C.")
 	alt := ""
@@ -136,6 +180,8 @@ func testen() {
 		if err != nil {
 			neu = "Fenster nicht lesbar: " + err.Error()
 		}
+		z, _, n, text := claudeStand(claudeOrdner(), time.Now())
+		neu += fmt.Sprintf(" | Claude %s, %d Schritte %q", z, n, text)
 		if neu != alt {
 			fmt.Println(neu)
 			alt = neu
