@@ -56,7 +56,7 @@ Bisher am echten Gerät nur unter Linux ausprobiert. Klappt es unter Windows ode
 |---|---|
 | Ring drehen | Funktion des Modus: Zoom, Drehen, Schieben, Bild, Seite … |
 | Knopf kurz drücken | nächster Modus |
-| Knopf lang drücken | Programm oder Einstellungen wählen: drehen, dann drücken |
+| Knopf lang drücken | Programm, Einstellungen oder Ausschalten wählen: drehen, dann drücken |
 | In der Mitte wischen | Ansicht drehen, verschieben oder rollen |
 | In die Mitte tippen | nächste Tastenseite |
 | Am Rand tippen | Taste auslösen |
@@ -69,7 +69,7 @@ Der Mauszeiger muss über der Zeichenfläche stehen.
 
 ### Einstellungen
 
-Knopf lang drücken und ganz nach oben auf „Einstellungen“ drehen. Drücken öffnet eine Zeile, drehen ändert den Wert, noch einmal drücken speichert.
+Knopf lang drücken und nach oben auf „Einstellungen“ drehen. Drücken öffnet eine Zeile, drehen ändert den Wert, noch einmal drücken speichert.
 
 | Zeile | Werte |
 |---|---|
@@ -81,6 +81,12 @@ Knopf lang drücken und ganz nach oben auf „Einstellungen“ drehen. Drücken 
 
 <img src="docs/img/einstellungen.png" width="240" alt="Einstellungsmenü"> <img src="docs/img/helligkeit.png" width="240" alt="Helligkeit ändern">
 
+### Ausschalten
+
+Knopf lang drücken, ganz nach oben auf „Ausschalten“ drehen und drücken. Display und Lichtring gehen aus, und CadDial meldet sich am Computer ab. **Einschalten: Knopf einmal drücken.** Es ist ein Schlafmodus, ein kleiner Rest Strom wird weiter verbraucht.
+
+<img src="docs/img/ausschalten.png" width="240" alt="Menüpunkt Ausschalten">
+
 ## Gehäuse zum Drucken
 
 [![Tischgehäuse](gehaeuse/vorschau.png)](gehaeuse/)
@@ -91,7 +97,7 @@ Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bau
 
 | Problem | Lösung |
 |---|---|
-| Gerät wird nicht gefunden | Datenkabel statt Ladekabel nehmen. Sonst BOOT halten, kurz RESET drücken, BOOT loslassen. |
+| Gerät wird nicht gefunden | Ist es ausgeschaltet, zuerst den Knopf drücken. Datenkabel statt Ladekabel nehmen. Sonst BOOT halten, kurz RESET drücken, BOOT loslassen. |
 | Linux: keine Berechtigung | `sudo usermod -aG dialout $USER`, dann ab- und wieder anmelden (Arch: Gruppe `uucp`) |
 | Beim Aktualisieren bricht der Browser ab | Noch einmal auf „Jetzt installieren“ klicken und „USB JTAG/serial debug unit“ wählen |
 | Bild steht schief | Einstellungen → Bild |

@@ -6,7 +6,7 @@
    Bedienung
      Drehring          Funktion des Modus (Zoom, Drehen, Bild, Seite ...)
      Knopf kurz        naechster Modus
-     Knopf lang        Programm oder Einstellungen (drehen, dann druecken)
+     Knopf lang        Programm, Einstellungen, Ausschalten (drehen, druecken)
      Wischen (Mitte)   Ansicht drehen, schieben oder rollen
      Tippen (Mitte)    naechste Tastenseite
      Tippen (Rand)     Taste ausloesen
@@ -23,6 +23,9 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <Preferences.h>
+#include <driver/gpio.h>
+#include <esp_sleep.h>
+#include <tusb.h>
 #include <USB.h>
 #include <USBHIDMouse.h>
 #include <USBHIDKeyboard.h>
@@ -41,7 +44,7 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.1.0"
+#define VERSION "1.2.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -205,6 +208,7 @@ static void loadSettings() {
 static void saveSettings() {            // schreibt nur, was sich geaendert hat
   for (auto& r : SET_ROWS) if (prefs.getInt(r.key, -1) != cfg.*r.val) prefs.putInt(r.key, cfg.*r.val);
 }
+static void powerOff();
 static void setProfile(int i) {
   if (i != profile) { profile = i; mode = page = 0; }
   redraw = true;
@@ -227,6 +231,10 @@ static void handleSerial() {
     if (!ok) continue;
     if (!strncmp(line, "APP ", 4) && cfg.autom)
       for (int i = 0; i < PROFILE_COUNT; i++) if (!strcmp(line + 4, PROFILES[i].name)) pending = i;
+#ifdef TEST_AUS
+    if (!strcmp(line, "AUS")) powerOff();
+    if (!strcmp(line, "WACH")) Serial.printf("CadDial wach %d\n", prefs.getInt("wach", -1));
+#endif
     if (!strncmp(line, "APP ", 4) || !strcmp(line, "?")) Serial.printf("CadDial " VERSION " %s\n", PROFILES[profile].name);
   }
   // Nie mitten in einer Bewegung oder im Menue umschalten
@@ -241,8 +249,8 @@ static void handleKnob(uint32_t now) {
   int s = encSteps();
   if (!s) return;
   used();
-  if (screen == MENU) {                 // Zeile 0 = Einstellungen, danach die Programme
-    menuSel = constrain(menuSel + s, 0, PROFILE_COUNT);
+  if (screen == MENU) {                 // Aufbau der Liste: siehe uiMenu
+    menuSel = constrain(menuSel + s, 0, PROFILE_COUNT + M_APPS - 1);
     redraw = true;
     return;
   }
@@ -272,6 +280,40 @@ static void handleKnob(uint32_t now) {
   }
 }
 
+// ---------- Ausschalten ----------
+// Der Knopf (GPIO41) kann den Chip nur aus dem leichten Schlaf wecken, nicht aus
+// dem tiefen. Danach startet das Geraet neu und meldet sich frisch am USB an.
+static void powerOff() {
+  letGo();
+  uiOff(canvas);
+  canvas.pushSprite(0, 0);
+  delay(1500);
+  tud_disconnect();
+  detachInterrupt(P_ENC_A);
+  detachInterrupt(P_ENC_B);
+  ring.clear(); ring.show();
+  ledcDetach(P_BL);
+  pinMode(P_BL, OUTPUT); digitalWrite(P_BL, LOW);
+  lcd.sleep();
+  digitalWrite(P_RINGPWR, LOW);
+  digitalWrite(P_PWR2, LOW);            // 5 V an den Buchsen I2C und UART
+  for (int p : {P_BL, P_RINGPWR, P_PWR1, P_PWR2, P_PWRLED, P_KEY}) gpio_sleep_sel_dis((gpio_num_t)p);
+  gpio_wakeup_enable((gpio_num_t)P_KEY, GPIO_INTR_LOW_LEVEL);
+  esp_sleep_enable_gpio_wakeup();
+  while (digitalRead(P_KEY) == LOW) delay(10);
+  delay(50);
+#ifdef TEST_AUS                         // nur zum Pruefen ohne Hand am Knopf
+  esp_sleep_enable_timer_wakeup(8000000ULL);
+  esp_light_sleep_start();
+  prefs.putInt("wach", (int)esp_sleep_get_wakeup_cause());
+#else
+  do { esp_light_sleep_start(); delay(20); } while (digitalRead(P_KEY) == HIGH);
+#endif
+  for (int i = 0; i < 300 && digitalRead(P_KEY) == LOW; i++) delay(10);   // Loslassen abwarten
+  delay(50);
+  ESP.restart();
+}
+
 static void handleButton(uint32_t now) {
   static bool down = false, longDone = false;
   static uint32_t t = 0;
@@ -282,12 +324,13 @@ static void handleButton(uint32_t now) {
     if (k) { longDone = false; used(); }
     else if (!longDone) {
       letGo();
-      if (screen == MENU && menuSel == 0) {
+      if (screen == MENU && menuSel == M_OFF) powerOff();
+      if (screen == MENU && menuSel == M_SETUP) {
         screen = SETUP;
         setSel = 0;
         setEdit = false;
       } else if (screen == MENU) {
-        setProfile(menuSel - 1);
+        setProfile(menuSel - M_APPS);
         pending = -1;                   // die Wahl von Hand gilt
         prefs.putString("app", PROFILES[profile].name);
         screen = MAIN;
@@ -309,7 +352,7 @@ static void handleButton(uint32_t now) {
     if (screen == SETUP) saveSettings();
     screen = screen == MAIN ? MENU : MAIN;
     setEdit = false;
-    menuSel = profile + 1;
+    menuSel = profile + M_APPS;
     showRing();
     redraw = true;
   }

@@ -56,10 +56,11 @@ template <class G, class F> void uiWheel(G& g, const char* title, int sel, int c
   }
   uiText(g, foot, CX, 322, 0x9AA7B4, &lgfx::fonts::DejaVu18);
 }
-// Zeile 0 fuehrt zu den Einstellungen, danach kommen die Programme
+// Oben Ausschalten und Einstellungen, danach kommen die Programme
+enum { M_OFF, M_SETUP, M_APPS };
 template <class G> void uiMenu(G& g, int sel) {
-  uiWheel(g, "Programm", sel, PROFILE_COUNT + 1, 0x2FA8FF, "Knopf = OK", [](int i, char* s, size_t n) {
-    snprintf(s, n, "%s", i ? PROFILES[i - 1].name : "Einstellungen");
+  uiWheel(g, "Programm", sel, PROFILE_COUNT + M_APPS, 0x2FA8FF, "Knopf = OK", [](int i, char* s, size_t n) {
+    snprintf(s, n, "%s", i == M_OFF ? "Ausschalten" : i == M_SETUP ? "Einstellungen" : PROFILES[i - M_APPS].name);
   });
 }
 template <class G> void uiSetup(G& g, const Settings& c, int sel, bool edit) {
@@ -70,6 +71,13 @@ template <class G> void uiSetup(G& g, const Settings& c, int sel, bool edit) {
     setText(c, i, v, sizeof(v));
     snprintf(s, n, "%s: %s", SET_ROWS[i].name, v);
   });
+}
+
+template <class G> void uiOff(G& g) {
+  g.fillScreen(uiCol(g, 0x000000));
+  uiText(g, "Aus", CX, CY - 30, 0xFFFFFF, &lgfx::fonts::DejaVu40);
+  uiText(g, "Einschalten:", CX, CY + 24, 0x9AA7B4, &lgfx::fonts::DejaVu18);
+  uiText(g, "Knopf druecken", CX, CY + 50, 0x9AA7B4, &lgfx::fonts::DejaVu18);
 }
 
 // Feld unter dem Finger: 0..5 = Taste im Ring, -1 = Wischflaeche in der Mitte
