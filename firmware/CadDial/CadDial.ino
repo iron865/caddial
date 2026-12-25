@@ -46,7 +46,7 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.3.0"
+#define VERSION "1.4.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -173,10 +173,11 @@ static void touchInit() {
 // ---------- Hilfen ----------
 static void showRing() {
   ring.setBrightness(setRing(cfg));
-  if (screen == CLAUDE)
-    for (int i = 0; i < P_LED_N; i++) ring.setPixelColor(i, claudeRing(claudeNow(claude, millis()), i, millis()));
-  else
-    ring.fill(screen != MAIN ? 0x303030 : MODE_RGB[mode]);
+  // Im Hauptbild die Farbe vom Logo des Programms, im Menue schon die vom markierten
+  int p = screen == MAIN ? profile : screen == MENU ? menuSel - M_APPS : -1;
+  for (int i = 0; i < P_LED_N; i++)
+    ring.setPixelColor(i, screen == CLAUDE ? claudeRing(claudeNow(claude, millis()), i, millis())
+                                           : p >= 0 ? profileRing(PROFILES[p], i) : 0x303030);
   ring.show();
 }
 static void used() {
@@ -291,6 +292,7 @@ static void handleKnob(uint32_t now) {
   used();
   if (screen == MENU) {                 // Aufbau der Liste: siehe uiMenu
     menuSel = constrain(menuSel + s, 0, PROFILE_COUNT + M_APPS - 1);
+    showRing();
     redraw = true;
     return;
   }

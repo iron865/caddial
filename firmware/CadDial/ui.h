@@ -41,6 +41,16 @@ template <class G> void uiMain(G& g, const Profile& p, int m, int page, int pres
   }
 }
 
+// Logofarbe fuer die Leuchtdioden umrechnen. Unveraendert saehe sie blass und zu gruen aus.
+static uint32_t ledColor(uint32_t rgb) {
+  float c[3] = {powf((rgb >> 16) / 255.0f, 2.2f), powf((rgb >> 8 & 255) / 255.0f, 2.2f) * 0.75f, powf((rgb & 255) / 255.0f, 2.2f) * 0.95f};
+  float top = fmaxf(c[0], fmaxf(c[1], c[2]));
+  if (top <= 0) return 0;
+  float k = (0.45f + 0.55f * fminf(top, 1)) / top;           // dunkle Logos leuchten etwas schwaecher, aber deutlich
+  return (uint32_t)lroundf(c[0] * k * 255) << 16 | (uint32_t)lroundf(c[1] * k * 255) << 8 | (uint32_t)lroundf(c[2] * k * 255);
+}
+static uint32_t profileRing(const Profile& p, int led) { return ledColor(p.rgb2 && led >= 4 ? p.rgb2 : p.rgb); }
+
 // Auswahlrad: immer fuenf Zeilen sichtbar, die mittlere ist gewaehlt
 template <class G, class F> void uiWheel(G& g, const char* title, int sel, int count, uint32_t bar, const char* foot, F text) {
   g.fillScreen(uiCol(g, 0x000000));

@@ -74,6 +74,10 @@ Dreimal schnell hintereinander in die Mitte tippen (oder dreimal den Knopf drüc
 | 3-mal schnell in die Mitte tippen oder den Knopf drücken | Claude-Anzeige an und aus |
 | Am Rand tippen | Taste auslösen |
 
+Der **Lichtring** leuchtet in der Farbe vom Logo des Programms, zum Beispiel blau bei SolidCraft oder orange bei Fusion. Im Programm-Menü siehst du die Farbe schon beim Drehen. Welcher Modus gerade an ist, zeigt der farbige Kreis im Display.
+
+![Farben im Lichtring](docs/img/farben.png)
+
 Der Mauszeiger muss über der Zeichenfläche stehen.
 
 | Zoom | Tastenseite | Programm wählen |
@@ -124,7 +128,7 @@ Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bau
 
 ## Selbst anpassen
 
-Tasten und Programme stehen in [`profile.h`](firmware/CadDial/profile.h). Zum Übersetzen den Ordner `firmware/CadDial` in der Arduino IDE öffnen, dazu ESP32-Paket 3.3.8, LovyanGFX 1.3.2 und Adafruit NeoPixel 1.16.0 installieren.
+Tasten, Programme und Ringfarben stehen in [`profile.h`](firmware/CadDial/profile.h). Zum Übersetzen den Ordner `firmware/CadDial` in der Arduino IDE öffnen, dazu ESP32-Paket 3.3.8, LovyanGFX 1.3.2 und Adafruit NeoPixel 1.16.0 installieren.
 
 | Werkzeuge | Wert |
 |---|---|
