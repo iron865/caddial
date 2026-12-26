@@ -46,7 +46,7 @@ CadDial meldet sich als normale Maus und Tastatur an. Zoom, Drehen, Tasten und E
 
 Ohne Hilfsprogramm stellst du **Mac** und eine andere **Tastatur-Sprache** einmal am Gerät ein: Einstellungen → Computer und Tastatur.
 
-Am echten Gerät ausprobiert ist bisher Linux mit GNOME und AMD-Karte. Unter Windows, KDE und Sway lief das Hilfsprogramm bisher nur in einer nachgebauten Umgebung ohne Gerät, auf einem Mac und mit Hyprland noch gar nicht. Klappt etwas nicht, schreib bitte ein [Issue](https://github.com/iron865/caddial/issues).
+Am echten Gerät ausprobiert ist bisher Linux mit GNOME und AMD-Karte. Unter Windows und macOS besteht das Hilfsprogramm die automatische Prüfung auf echten Rechnern, aber ohne angeschlossenes CadDial und ohne Grafikkarte. KDE und Sway liefen in einer nachgebauten Umgebung, Hyprland noch gar nicht. Klappt etwas nicht, schreib bitte ein [Issue](https://github.com/iron865/caddial/issues).
 
 ## Automatisch umschalten (freiwillig)
 
