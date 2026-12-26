@@ -114,8 +114,8 @@ func TestHooks(t *testing.T) {
 }
 
 func TestFassung(t *testing.T) {
-	for s, soll := range map[string]bool{"CadDial 1.2.0 X": false, "CadDial 1.3.0 X": true, "CadDial 1.10.0 X": true, "CadDial 2.0.0 X": true, "": false} {
-		if abFassung(s, 1, 3) != soll {
+	for s, soll := range map[string]bool{"CadDial 1.3.0 X": false, "CadDial 1.4.0 X": true, "CadDial 1.10.0 X": true, "CadDial 2.0.0 X": true, "": false} {
+		if abFassung(s, 1, 4) != soll {
 			t.Error(s)
 		}
 	}

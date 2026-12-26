@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prueft CadDial (ab 1.3) mit Claude-Anzeige (Linux) und zeigt danach alle Bilder einmal.
+# Prueft CadDial (ab 1.4) mit Claude-Anzeige (Linux) und zeigt danach alle Bilder einmal.
 # Aufruf:  bash test.sh
 P="$HOME/.local/bin/caddial-auto"
 ok()   { echo "  OK      $1"; }
@@ -26,7 +26,7 @@ else
   done
   case "$A" in
     "") nein "Das Geraet antwortet nicht" "Kabel ab- und anstecken und noch einmal testen." ;;
-    "CadDial 1.0."*|"CadDial 1.1."*|"CadDial 1.2."*) nein "Auf dem Geraet ist noch $A" "install.sh aus dem neuen Paket starten." ;;
+    "CadDial 1.0."*|"CadDial 1.1."*|"CadDial 1.2."*|"CadDial 1.3."*) nein "Auf dem Geraet ist noch $A" "install.sh aus dem neuen Paket starten." ;;
     *) ok "Geraet antwortet: $A" ;;
   esac
 fi

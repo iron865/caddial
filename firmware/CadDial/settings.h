@@ -1,5 +1,7 @@
 #pragma once
 // Einstellungen, die direkt am Geraet geaendert und dort gespeichert werden.
+#include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 
 struct Settings {
@@ -39,3 +41,13 @@ static void setText(const Settings& s, int row, char* out, size_t n) {
 }
 static int setBacklight(const Settings& s) { return 10 + s.hell * 24; }   // 6 -> 154, 10 -> 250
 static int setRing(const Settings& s)      { return s.hell * 7; }         // 6 -> 42
+
+// Logofarbe fuer die LEDs umrechnen: Ohne Gamma wirken sie blass, und ohne das
+// Anheben auf volle Staerke waeren dunkle Logos (Lila, Dunkelrot) kaum zu sehen.
+static uint32_t ringColor(uint32_t rgb) {
+  int c[3] = {(int)(rgb >> 16 & 255), (int)(rgb >> 8 & 255), (int)(rgb & 255)}, top = 1;
+  for (int v : c) if (v > top) top = v;
+  uint32_t out = 0;
+  for (int v : c) out = out << 8 | (uint32_t)lroundf(255 * powf((float)v / top, 2.2f));
+  return out;
+}

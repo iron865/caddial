@@ -13,7 +13,7 @@ import (
 	"go.bug.st/serial"
 )
 
-const version = "1.3.0"
+const version = "1.4.0"
 
 func main() {
 	befehl := "install"
@@ -91,7 +91,7 @@ func laufen() {
 				switch antwort, err := sende(p, "?"); {
 				case antwort != "":
 					port, letztes, gemeldet = p, "", ""
-					kannClaude = abFassung(antwort, 1, 3)
+					kannClaude = abFassung(antwort, 1, 4)
 				case err == nil:
 					stumm[p] = true
 				}

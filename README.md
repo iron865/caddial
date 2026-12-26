@@ -120,7 +120,7 @@ Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bau
 | Bild steht schief | Einstellungen → Bild |
 | Ring läuft verkehrt herum | Einstellungen → Richtung |
 | Es schaltet nicht von selbst um | Einstellungen → Automatik muss an sein. Linux: `~/.local/bin/caddial-auto test` zeigt, was erkannt wird. |
-| Claude-Anzeige meldet „Kein Kontakt“ | Hilfsprogramm einrichten (ab Version 1.3) oder das Kabel neu einstecken. |
+| Claude-Anzeige meldet „Kein Kontakt“ | Hilfsprogramm einrichten und CadDial aktualisieren (beides ab Version 1.4) oder das Kabel neu einstecken. |
 | Claude-Anzeige bleibt auf „Bereit“ | Claude Code neu starten. Es muss schon einmal gelaufen sein, bevor du das Hilfsprogramm einrichtest. |
 | Zeiger landet nach dem Drehen versetzt | In Windows die „Zeigerbeschleunigung“ ausschalten |
 | Y und Z vertauscht (englische Tastatur) | in `CadDial.ino` `KEY_LAYOUT` auf `KeyboardLayout_en_US` |
