@@ -80,3 +80,5 @@ func entfernen() error {
 	}
 	return nil
 }
+
+func oeffne(url string) error { return exec.Command("/usr/bin/open", url).Run() }

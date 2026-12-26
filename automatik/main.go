@@ -1,5 +1,5 @@
 // caddial-auto meldet dem CadDial, welches Programm gerade vorne ist und was Claude Code macht.
-// Ohne Angabe: einrichten. Sonst: run | test | uninstall. "claude" ruft nur Claude Code auf.
+// Ohne Angabe: einrichten. Sonst: tasten | run | test | uninstall. "claude" ruft nur Claude Code auf.
 package main
 
 import (
@@ -13,7 +13,7 @@ import (
 	"go.bug.st/serial"
 )
 
-const version = "1.4.0"
+const version = "1.5.0"
 
 func main() {
 	befehl := "install"
@@ -56,10 +56,15 @@ func main() {
 			return
 		}
 		laufen()
+	case "tasten":
+		if err := tastenEditor(); err != nil {
+			melde(err.Error(), true)
+			os.Exit(1)
+		}
 	case "test":
 		testen()
 	default:
-		melde("caddial-auto "+version+"\nBefehle: install, uninstall, run, test", false)
+		melde("caddial-auto "+version+"\nBefehle: install, uninstall, tasten, run, test", false)
 	}
 }
 

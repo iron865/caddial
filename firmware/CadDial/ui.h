@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "profile.h"
+#include "custom.h"
 #include "settings.h"
 
 static constexpr int CX = 180, CY = 180, R_OUT = 177, R_IN = 122;
@@ -15,7 +16,17 @@ template <class G> void uiText(G& g, const char* s, int x, int y, uint32_t col, 
 }
 template <class G> uint32_t uiCol(G& g, uint32_t c) { return g.color888(c >> 16, (c >> 8) & 255, c & 255); }
 
-static const char* uiLabel(const Action& a) { return a.label; }
+// Kuerzt den Text, bis er in die Breite passt
+template <class G> void uiFit(G& g, char* s, int width, const lgfx::IFont* f) {
+  g.setFont(f);
+  size_t n = strlen(s);
+  if (g.textWidth(s) <= width) return;
+  while (n > 3) {
+    n--;
+    s[n] = 0; s[n - 1] = s[n - 2] = '.';
+    if (g.textWidth(s) <= width) return;
+  }
+}
 
 template <class G> void uiMain(G& g, const Profile& p, int m, int page, int pressed) {
   g.fillScreen(uiCol(g, 0x000000));
@@ -25,7 +36,10 @@ template <class G> void uiMain(G& g, const Profile& p, int m, int page, int pres
     float mid = i * 60 - 90;                       // Feld 0 liegt oben
     g.fillArc(CX, CY, R_OUT, R_IN, mid - 28.5f, mid + 28.5f, uiCol(g, i == pressed ? acc : 0x1D232B));
     float a = mid * (float)M_PI / 180;
-    uiText(g, uiLabel(pg.act[i]), CX + lroundf(149 * cosf(a)), CY + lroundf(149 * sinf(a)),
+    char label[24];
+    snprintf(label, sizeof(label), "%s", keyAt(&p - PROFILES, page, i).label);
+    uiFit(g, label, i % 3 ? 64 : 114, &lgfx::fonts::DejaVu12);
+    uiText(g, label, CX + lroundf(149 * cosf(a)), CY + lroundf(149 * sinf(a)),
            i == pressed ? 0x000000 : 0xE8EDF2, &lgfx::fonts::DejaVu12);
   }
   g.fillArc(CX, CY, 114, 110, 0, 360, uiCol(g, acc));
@@ -65,9 +79,11 @@ template <class G> void uiMenu(G& g, int sel) {
     snprintf(s, n, "%s", i == M_OFF ? "Ausschalten" : i == M_SETUP ? "Einstellungen" : PROFILES[i - M_APPS].name);
   });
 }
-template <class G> void uiSetup(G& g, const Settings& c, int sel, bool edit) {
+template <class G> void uiSetup(G& g, const Settings& c, int sel, bool edit, const char* program) {
+  char foot[32];
+  snprintf(foot, sizeof(foot), sel == S_TEMPO ? "nur %s" : "Knopf = OK", program);
   uiWheel(g, "Einstellungen", sel, S_COUNT, edit ? 0xFFC53D : 0x2FA8FF,
-          edit ? "drehen = Wert" : "Knopf = OK", [&](int i, char* s, size_t n) {
+          edit ? "drehen = Wert" : foot, [&](int i, char* s, size_t n) {
     if (i == S_BACK) { snprintf(s, n, "Fertig"); return; }
     char v[16];
     setText(c, i, v, sizeof(v));

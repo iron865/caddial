@@ -148,3 +148,7 @@ func entfernen() error {
 	os.Remove(programmpfad()) // gelingt nicht, wenn es sich selbst entfernt: dann bleibt nur die Datei liegen
 	return nil
 }
+
+func oeffne(url string) error {
+	return exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+}

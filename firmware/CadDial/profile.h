@@ -5,6 +5,8 @@
 //  Taste:  {"Name", Zusatztasten, Taste}      z. B. {"Undo", C, 'z'}
 //          {"Name", 0, 0, "l"}                tippt "l" + Enter (CADCraft)
 //  Zusatztasten: C = Strg, S = Umschalt, A = Alt, kombinierbar: C|S
+//  Seiten und Programme nur hinten anfuegen: Eigene Tasten aus dem
+//  Tasten-Editor (custom.h) merken sich die Nummer der Seite.
 //  Beschriftung ohne Umlaute. Feld 0 (oben) und 3 (unten) haben mehr
 //  Platz, die anderen etwa 7 Zeichen.
 // ---------------------------------------------------------------

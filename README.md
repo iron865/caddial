@@ -54,6 +54,8 @@ Bisher am echten Gerät nur unter Linux ausprobiert. Klappt es unter Windows ode
 
 Dreimal schnell hintereinander in die Mitte tippen (oder dreimal den Knopf drücken): Ein kleiner Roboter zeigt, was [Claude Code](https://code.claude.com/docs/en/overview) am Computer gerade macht, also denken, lesen, schreiben, suchen oder einen Befehl ausführen. Er zeigt auch, wie lange es dauert, wann Claude auf dich wartet und wann es fertig ist. Noch einmal dreimal tippen, und du bist zurück.
 
+Arbeitest du gerade in einem anderen Programm, blinkt nur der Lichtring dreimal: **gelb**, wenn Claude auf dich wartet, **grün**, wenn es nach mehr als 15 Sekunden fertig ist. Abschalten: Einstellungen → Claude blinkt.
+
 <img src="docs/img/claude_schreibt.png" width="200" alt="Claude schreibt"> <img src="docs/img/claude_wartet.png" width="200" alt="Claude wartet auf dich"> <img src="docs/img/claude_fertig.png" width="200" alt="Claude ist fertig">
 
 - Dafür muss das Hilfsprogramm aus dem Abschnitt oben eingerichtet sein. Starte Claude Code danach einmal neu.
@@ -61,6 +63,25 @@ Dreimal schnell hintereinander in die Mitte tippen (oder dreimal den Knopf drüc
 - Das Hilfsprogramm trägt sich als „Hook“ in `~/.claude/settings.json` ein. Die alte Datei bleibt als `settings.json.vor-caddial` liegen, beim Entfernen wird der Eintrag wieder gelöscht.
 - Angezeigt werden Dateiname, Suchbegriff oder die kurze Beschreibung des Schritts, nie der ganze Befehl. Alles bleibt auf deinem Computer.
 - Nach einer erteilten Erlaubnis steht „Wartet auf dich“ noch da, bis der Schritt fertig ist. Claude Code meldet die Freigabe nicht.
+
+## Eigene Tasten
+
+Was auf den sechs Feldern am Rand liegt, änderst du auf einer Seite im Browser. Programmieren musst du dafür nicht.
+
+<img src="docs/img/tasten.png" width="640" alt="Tasten-Editor im Browser">
+
+| System | So öffnest du sie |
+|---|---|
+| **Linux** | Im Startmenü „CadDial Tasten“ (kommt mit dem Hilfsprogramm) oder wie unten |
+| **Windows, Mac** | [Tasten-Editor](https://iron865.github.io/caddial/tasten.html) in Chrome oder Edge öffnen, auf „Mit CadDial verbinden“ klicken und das Gerät wählen |
+
+1. Programm und Tastenseite wählen, dann auf ein Feld klicken.
+2. Name eintippen, auf den gestrichelten Kasten klicken und die gewünschte Taste drücken.
+3. „Speichern“. Das Feld geht sofort.
+
+- Ein Feld kann auch einen kurzen Text tippen oder leer bleiben. „Zurück auf Original“ holt die alte Taste wieder.
+- Strg+W, Strg+T und Strg+N fängt der Browser selbst ab. Wähle sie über die Kästchen und die Liste.
+- Gespeichert wird im Gerät. Beim Aktualisieren bleiben die Tasten erhalten.
 
 ## Bedienung
 
@@ -78,6 +99,8 @@ Der **Lichtring** leuchtet in der Farbe vom Logo des Programms, zum Beispiel bla
 
 ![Farben im Lichtring](docs/img/farben.png)
 
+Wechselst du das Programm und wieder zurück, sind Modus und Tastenseite noch so wie vorher. Nach dem Ausschalten beginnt jedes Programm wieder vorne.
+
 Der Mauszeiger muss über der Zeichenfläche stehen.
 
 | Zoom | Tastenseite | Programm wählen |
@@ -90,11 +113,12 @@ Knopf lang drücken und nach oben auf „Einstellungen“ drehen. Drücken öffn
 
 | Zeile | Werte |
 |---|---|
-| Tempo | 1 bis 10, für Drehen und Schieben |
+| Tempo | 1 bis 10, für Drehen und Schieben, für jedes Programm einzeln |
 | Richtung | Drehring normal oder umgekehrt |
 | Helligkeit | 1 bis 10, Display und Lichtring |
 | Bild | 0, 90, 180 oder 270 Grad |
 | Automatik | an oder aus |
+| Claude blinkt | an oder aus |
 
 <img src="docs/img/einstellungen.png" width="240" alt="Einstellungsmenü"> <img src="docs/img/helligkeit.png" width="240" alt="Helligkeit ändern">
 
@@ -128,7 +152,7 @@ Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bau
 
 ## Selbst anpassen
 
-Tasten, Programme und Ringfarben stehen in [`profile.h`](firmware/CadDial/profile.h). Zum Übersetzen den Ordner `firmware/CadDial` in der Arduino IDE öffnen, dazu ESP32-Paket 3.3.8, LovyanGFX 1.3.2 und Adafruit NeoPixel 1.16.0 installieren.
+Einzelne Tasten änderst du am einfachsten im [Tasten-Editor](#eigene-tasten). Programme, Modi und Ringfarben stehen in [`profile.h`](firmware/CadDial/profile.h). Zum Übersetzen den Ordner `firmware/CadDial` in der Arduino IDE öffnen, dazu ESP32-Paket 3.3.8, LovyanGFX 1.3.2 und Adafruit NeoPixel 1.16.0 installieren.
 
 | Werkzeuge | Wert |
 |---|---|

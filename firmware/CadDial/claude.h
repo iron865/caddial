@@ -168,18 +168,6 @@ template <class G> void claudeFigure(G& g, char c, uint32_t t) {
   }
 }
 
-// Kuerzt den Text, bis er in die Breite passt
-template <class G> void claudeFit(G& g, char* s, int width, const lgfx::IFont* f) {
-  g.setFont(f);
-  size_t n = strlen(s);
-  if (g.textWidth(s) <= width) return;
-  while (n > 3) {
-    n--;
-    s[n] = 0; s[n - 1] = s[n - 2] = '.';
-    if (g.textWidth(s) <= width) return;
-  }
-}
-
 template <class G> void uiClaude(G& g, const Claude& c, uint32_t now) {
   char code = claudeNow(c, now), s[64];
   g.fillScreen(uiCol(g, 0x000000));
@@ -187,7 +175,7 @@ template <class G> void uiClaude(G& g, const Claude& c, uint32_t now) {
   claudeFigure(g, code, now);
   uiText(g, claudeTitle(code), CX, 234, 0xFFFFFF, &lgfx::fonts::DejaVu24);
   snprintf(s, sizeof(s), "%s", code == 'X' ? "caddial-auto am PC?" : c.text);
-  claudeFit(g, s, 270, &lgfx::fonts::DejaVu18);
+  uiFit(g, s, 270, &lgfx::fonts::DejaVu18);
   uiText(g, s, CX, 266, claudeColor(code) == 0x6B7785 ? 0x9AA7B4 : claudeColor(code), &lgfx::fonts::DejaVu18);
   if (claudeWorks(code) || code == 'F' || code == 'Q') {
     uint32_t sek = c.sek + (code == 'F' ? 0 : (now - c.at) / 1000);

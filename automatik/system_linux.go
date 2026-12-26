@@ -19,6 +19,9 @@ var gnomeMeta string
 //go:embed gnome/extension.js
 var gnomeCode string
 
+//go:embed web/symbol.svg
+var symbol string
+
 const gnomeID = "caddial@iron865.github.io"
 
 func ports() []string {
@@ -91,6 +94,10 @@ func aktivX11() (f Fenster, err error) {
 
 func programmpfad() string { return heim(".local", "bin", "caddial-auto") }
 func autostart() string    { return heim(".config", "autostart", "caddial-auto.desktop") }
+func menuepunkt() string {
+	return heim(".local", "share", "applications", "caddial-tasten.desktop")
+}
+func symbolpfad() string { return heim(".local", "share", "icons", "caddial-tasten.svg") }
 func erweiterung() string {
 	return heim(".local", "share", "gnome-shell", "extensions", gnomeID)
 }
@@ -103,6 +110,14 @@ func einrichten() (string, error) {
 	}
 	if err := schreibe(autostart(), "[Desktop Entry]\nType=Application\nName=CadDial Automatik\n"+
 		"Comment=Schaltet das CadDial auf das offene Programm um\nExec=\""+ziel+"\" run\n"); err != nil {
+		return "", err
+	}
+	if err := schreibe(symbolpfad(), symbol); err != nil {
+		return "", err
+	}
+	if err := schreibe(menuepunkt(), "[Desktop Entry]\nType=Application\nName=CadDial Tasten\n"+
+		"Comment=Eigene Tasten auf das CadDial legen\nExec=\""+ziel+"\" tasten\nIcon="+symbolpfad()+
+		"\nCategories=Utility;\nKeywords=CadDial;Tasten;CrowPanel;\n"); err != nil {
 		return "", err
 	}
 	text := "Fertig. Die Automatik laeuft und startet ab jetzt von selbst."
@@ -135,7 +150,7 @@ func entfernen() error {
 		os.Remove(erweiterung())
 	}
 	os.Remove(sperrdatei())
-	for _, d := range []string{autostart(), programmpfad()} {
+	for _, d := range []string{autostart(), menuepunkt(), symbolpfad(), programmpfad()} {
 		if err := os.Remove(d); err != nil && !os.IsNotExist(err) {
 			return err
 		}
@@ -171,4 +186,13 @@ func starte(prog string) error {
 	c := exec.Command(prog, "run")
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	return c.Start()
+}
+
+func oeffne(url string) error {
+	c := exec.Command("xdg-open", url)
+	err := c.Start()
+	if err == nil {
+		go c.Wait()
+	}
+	return err
 }

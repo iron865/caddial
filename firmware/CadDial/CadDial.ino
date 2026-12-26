@@ -46,7 +46,7 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.4.0"
+#define VERSION "1.5.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -200,6 +200,7 @@ static void wheel(uint8_t mod, int steps, int side, uint32_t now) {
 }
 static void sendAction(const Action& a) {
   letGo();
+  if (!a.text && !a.key) return;        // Feld ohne Belegung
   if (a.text) {                         // Befehl eintippen, vorher laufenden abbrechen
     hid.tap(0, KEY_ESC); delay(30);
     for (const char* c = a.text; *c; c++) { hid.tap(0, *c); delay(8); }
@@ -209,16 +210,126 @@ static void sendAction(const Action& a) {
   }
 }
 
+// ---------- Was sich jedes Programm merkt ----------
+static struct { uint8_t mode, page, tempo; } memo[PROFILE_COUNT];   // Modus und Seite bis zum Ausschalten
+struct NvsKey {                         // "t_SolidCraft" = Tempo, "k_SolidCraft" = eigene Tasten (hoechstens 15 Zeichen)
+  char s[16];
+  NvsKey(char kind, int p) { snprintf(s, sizeof(s), "%c_%s", kind, PROFILES[p].name); }
+};
+
 static void loadSettings() {
   for (auto& r : SET_ROWS) cfg.*r.val = setLimit(prefs.getInt(r.key, cfg.*r.val), r.lo, r.hi);
+  for (int i = 0; i < PROFILE_COUNT; i++) {
+    memo[i].tempo = setLimit(prefs.getInt(NvsKey('t', i).s, cfg.tempo), 1, 10);
+    NvsKey k('k', i);
+    size_t n = prefs.isKey(k.s) ? prefs.getBytesLength(k.s) : 0;
+    if (!n) continue;
+    std::vector<uint8_t> b(n);
+    prefs.getBytes(k.s, b.data(), n);
+    ownUnpack(i, b.data(), n);
+  }
 }
 static void saveSettings() {            // schreibt nur, was sich geaendert hat
-  for (auto& r : SET_ROWS) if (prefs.getInt(r.key, -1) != cfg.*r.val) prefs.putInt(r.key, cfg.*r.val);
+  for (auto& r : SET_ROWS)
+    if (r.val != &Settings::tempo && prefs.getInt(r.key, -1) != cfg.*r.val) prefs.putInt(r.key, cfg.*r.val);
+  if (memo[profile].tempo != cfg.tempo) {
+    memo[profile].tempo = cfg.tempo;
+    prefs.putInt(NvsKey('t', profile).s, cfg.tempo);
+  }
+}
+static bool saveKeys(int p) {
+  NvsKey k('k', p);
+  if (own[p].empty()) return !prefs.isKey(k.s) || prefs.remove(k.s);
+  auto b = ownPack(p);
+  return prefs.putBytes(k.s, b.data(), b.size()) == b.size();
 }
 static void powerOff();
 static void setProfile(int i) {
-  if (i != profile) { profile = i; mode = page = 0; }
+  if (i != profile) {
+    memo[profile].mode = mode; memo[profile].page = page;
+    profile = i;
+    mode = memo[i].mode; page = memo[i].page;
+  }
+  cfg.tempo = memo[i].tempo;
   redraw = true;
+}
+
+// ---------- Lichtring blinkt, wenn Claude wartet oder fertig ist ----------
+static char hint = 0;                   // Q = wartet, F = fertig, 0 = nichts
+static int hintCount = 0;
+static uint32_t hintAt = 0;
+static void hintStart(char code) { hint = code; hintCount = 0; hintAt = millis(); }
+static void hintTick(uint32_t now) {
+  static int shown = -1;                // zuletzt gezeigter Schritt, -1 = Ring wie immer
+  int step = -1;
+  if (hint && (screen == CLAUDE || !cfg.hint || (hint == 'Q' && claudeNow(claude, now) != 'Q'))) hint = 0;
+  if (hint) {
+    uint32_t t = now - hintAt;
+    if (t < 1500) step = t / 250;       // dreimal an und aus
+    else if (hint == 'F' || hintCount >= 5) hint = 0;
+    else if (t > 10000) { hintAt = now; hintCount++; step = 0; }     // wartet er weiter: noch fuenfmal erinnern
+  }
+  if (step == shown) return;
+  shown = step;
+  if (step < 0 && !dimmed) { showRing(); return; }
+  ring.setBrightness(setRing(cfg));
+  ring.fill(step >= 0 && step % 2 == 0 ? ringColor(claudeColor(hint)) : 0);
+  ring.show();
+}
+
+// ---------- Tasten-Editor am PC ----------
+// Befehle und Antworten mit Tabulator getrennt, jede Antwort endet mit OK, ENDE oder FEHLER.
+static bool handleEditor(char* line) {
+  char* f[8] = {line};
+  int n = 1;
+  for (char* c = line; *c && n < 8; c++) if (*c == '\t') { *c = 0; f[n++] = c + 1; }
+  auto num = [&](int i) { return i < n && *f[i] ? atoi(f[i]) : -1; };
+  if (!strcmp(f[0], "PROGRAMME")) {
+    for (auto& p : PROFILES)
+      Serial.printf("P\t%s\t%06X\t%d\t%u\n", p.name, (unsigned)p.rgb, p.pages, (unsigned)own[&p - PROFILES].size());
+    Serial.printf("ENDE\n");
+    return true;
+  }
+  bool list = !strcmp(f[0], "TASTEN"), set = !strcmp(f[0], "SETZE"), back = !strcmp(f[0], "ZURUECK"), show = !strcmp(f[0], "ZEIGE");
+  if (!list && !set && !back && !show) return false;
+  int p = n > 1 ? profileByName(f[1]) : -1;
+  if (p < 0) { Serial.printf("FEHLER\tProgramm unbekannt\n"); return true; }
+  const Profile& pr = PROFILES[p];
+  if (list) {
+    for (int s = 0; s < pr.pages; s++) {
+      Serial.printf("S\t%d\t%s\n", s, pr.page[s].name);
+      for (int i = 0; i < 6; i++) {
+        Action a = keyAt(p, s, i);
+        Serial.printf("T\t%d\t%d\t%d\t%d\t%d\t%s\t%s\n", s, i, ownFind(p, s, i) ? 1 : 0, a.mod, a.key, a.label, a.text ? a.text : "");
+      }
+    }
+    Serial.printf("ENDE\n");
+    return true;
+  }
+  if (show) {                           // Seite am Geraet zeigen, waehrend sie bearbeitet wird
+    int s = num(2);
+    if (s < 0 || s >= pr.pages || screen == SETUP || touching || drag.active()) { Serial.printf("FEHLER\tgerade nicht moeglich\n"); return true; }
+    letGo();
+    screen = MAIN;
+    pending = -1;
+    setProfile(p);
+    page = s;
+    used();
+    showRing();
+    Serial.printf("OK\n");
+    return true;
+  }
+  auto old = own[p];
+  bool ok = true;
+  if (set) ok = n == 8 && ownSet(p, num(2), num(3), num(4), num(5), f[6], f[7]);
+  else if (n == 2) ownClear(p);
+  else if (n == 4) ownClear(p, num(2) < 0 ? 99 : num(2), num(3));
+  else ok = false;
+  if (!ok) Serial.printf("FEHLER\tAngaben ungueltig\n");
+  else if (!saveKeys(p)) { own[p] = old; Serial.printf("FEHLER\tSpeicher voll\n"); }
+  else Serial.printf("OK\n");
+  redraw = true;
+  return true;
 }
 
 // ---------- Dreimal tippen oder druecken: Claude-Anzeige an und aus ----------
@@ -248,7 +359,7 @@ static uint32_t slowest = 0;
 
 // ---------- Meldungen vom PC (caddial-auto): "APP SolidCraft" ----------
 static void handleSerial() {
-  static char line[96];
+  static char line[128];
   static size_t len = 0;
   while (Serial.available()) {
     char c = Serial.read();
@@ -265,9 +376,14 @@ static void handleSerial() {
       for (int i = 0; i < PROFILE_COUNT; i++) if (!strcmp(line + 4, PROFILES[i].name)) pending = i;
     if (!strncmp(line, "CLAUDE ", 7)) {
       char old = claudeNow(claude, millis());
-      if (claudeParse(line, claude, millis()) && screen == CLAUDE) {
-        if (claude.code != old) used();
-        redraw = true;
+      if (claudeParse(line, claude, millis())) {
+        if (screen == CLAUDE) {
+          if (claude.code != old) used();
+          redraw = true;
+        } else if (claude.code != old && cfg.hint) {
+          if (claude.code == 'Q') hintStart('Q');
+          if (claude.code == 'F' && (claudeWorks(old) || old == 'Q') && claude.sek >= 15) hintStart('F');   // nicht bei jeder kurzen Antwort
+        }
       }
     }
 #ifdef TEST_AUS
@@ -277,6 +393,7 @@ static void handleSerial() {
     if (!strcmp(line, "WACH")) Serial.printf("CadDial wach %d\n", prefs.getInt("wach", -1));
 #endif
     if (!strncmp(line, "APP ", 4) || !strncmp(line, "CLAUDE ", 7) || !strcmp(line, "?")) Serial.printf("CadDial " VERSION " %s\n", PROFILES[profile].name);
+    else handleEditor(line);
   }
   // Nie mitten in einer Bewegung oder im Menue umschalten
   if (pending >= 0 && screen == MAIN && !touching && !drag.active() && !wheelMod) {
@@ -468,7 +585,7 @@ static void handleTouch(uint32_t now) {
       int k = pressedKey;
       pressedKey = -1;
       redraw = true;
-      if (screen == MAIN) sendAction(PROFILES[profile].page[page].act[k]);
+      if (screen == MAIN) sendAction(keyAt(profile, page, k));
     } else if (screen == MAIN && hit < 0 && !swiping && PROFILES[profile].pages > 1) {
       page = (page + 1) % PROFILES[profile].pages;      // Tippen in die Mitte
       redraw = true;
@@ -491,6 +608,7 @@ void setup() {
   loadSettings();
   String app = prefs.getString("app", "");
   for (int i = 0; i < PROFILE_COUNT; i++) if (app == PROFILES[i].name) profile = i;
+  cfg.tempo = memo[profile].tempo;
 
   lcd.init();
   lcd.setRotation(cfg.bild);
@@ -530,6 +648,7 @@ void loop() {
   handleKnob(now);
   handleTouch(now);
   handleSerial();
+  hintTick(millis());
   drag.tick(millis());
   if (wheelMod && millis() - wheelTime > 250) wheelRelease();
 
@@ -554,7 +673,7 @@ void loop() {
   if (redraw && !drag.active()) {       // waehrend einer Bewegung nicht zeichnen
     redraw = false;
     if (screen == MENU)       uiMenu(canvas, menuSel);
-    else if (screen == SETUP) uiSetup(canvas, cfg, setSel, setEdit);
+    else if (screen == SETUP) uiSetup(canvas, cfg, setSel, setEdit, PROFILES[profile].name);
     else if (screen == CLAUDE) uiClaude(canvas, claude, now);
     else                      uiMain(canvas, PROFILES[profile], mode, page, pressedKey);
     canvas.pushSprite(0, 0);
