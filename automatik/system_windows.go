@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -58,7 +59,7 @@ func aktiv() (Fenster, error) {
 	windows.GetWindowThreadProcessId(w, &pid)
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 	if err != nil {
-		return Fenster{}, nil // Fenster eines Administrators: nicht unser Programm
+		return Fenster{}, errors.New("Fenster gehoert einem Administrator")
 	}
 	defer windows.CloseHandle(h)
 	buf := make([]uint16, 1024)

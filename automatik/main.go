@@ -14,7 +14,7 @@ import (
 	"go.bug.st/serial"
 )
 
-const version = "1.8.0"
+const version = "1.9.0"
 
 func main() {
 	befehl := "install"
@@ -80,9 +80,9 @@ func main() {
 
 func laufen() {
 	var port, letztes, gemeldet string
-	var kannClaude, kannProjekte, kannPC, kannSystem, pcOffen bool
-	var gemeldetUm, listeUm, geprueftUm, pcUm, systemUm time.Time
-	var system string
+	var kannClaude, kannProjekte, kannPC, kannSystem, kannVorn, pcOffen bool
+	var gemeldetUm, listeUm, geprueftUm, pcUm, systemUm, vornUm time.Time
+	var system, vorn string
 	var liste string
 	projekte := ladeProjekte()
 	stumm := map[string]bool{} // Geraete, die kein CadDial sind
@@ -117,6 +117,7 @@ func laufen() {
 					kannClaude, kannProjekte = abFassung(antwort, 1, 4), abFassung(antwort, 1, 6)
 					kannPC, pcOffen = abFassung(antwort, 1, 7), false
 					kannSystem, system, systemUm = abFassung(antwort, 1, 8), "", time.Time{}
+					kannVorn, vorn = abFassung(antwort, 1, 9), ""
 					geprueftUm = time.Time{}
 				case err == nil:
 					stumm[p] = true
@@ -177,21 +178,39 @@ func laufen() {
 				}
 			}
 		}
-		if fehler != nil {
-			continue
-		}
-		name := erkenne(f)
-		if name == letztes {
-			continue
-		}
-		if name != "" {
-			if antwort, _ := sende(port, "APP "+name); antwort == "" {
-				port = "" // naechste Suche prueft das Geraet neu
-				continue
+		if fehler == nil {
+			if name := erkenne(f); name != letztes {
+				if name != "" {
+					if antwort, _ := sende(port, "APP "+name); antwort == "" {
+						port = "" // naechste Suche prueft das Geraet neu
+						continue
+					}
+				}
+				letztes = name
 			}
 		}
-		letztes = name
+		// Danach richtet sich, ob Drehring und Tasten gerade wirken duerfen
+		if neu := wasVorneIst(f, fehler); kannVorn && (neu != vorn || time.Since(vornUm) > 10*time.Second) {
+			if sendeAlle(port, []string{"VORN\t" + neu}) == nil {
+				vorn, vornUm = neu, time.Now()
+			}
+		}
 	}
+}
+
+// wasVorneIst liefert den Namen des Programms, "-" fuer ein anderes Fenster und "?", wenn es sich
+// nicht feststellen laesst. Bei "?" sperrt das Geraet nichts.
+func wasVorneIst(f Fenster, fehler error) string {
+	if fehler != nil {
+		return "?"
+	}
+	if name := erkenne(f); name != "" {
+		return name
+	}
+	if runtime.GOOS == "darwin" && istBrowser(f.App) { // Titel sind dort nicht lesbar, es koennte Onshape sein
+		return "?"
+	}
+	return "-"
 }
 
 // abFassung prueft die Antwort "CadDial 1.3.0 SolidCraft".

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"regexp"
 	"strings"
@@ -70,4 +71,21 @@ func profileAusFirmware(t *testing.T) map[string]bool {
 		namen[m[1]] = true
 	}
 	return namen
+}
+
+func TestWasVorneIst(t *testing.T) {
+	for _, c := range []struct {
+		f    Fenster
+		err  error
+		soll string
+	}{
+		{Fenster{"io.tangencylabs.solidcraft", "Teil"}, nil, "SolidCraft"},
+		{Fenster{"org.gnome.Nautilus", "SolidCraft"}, nil, "-"},
+		{Fenster{}, nil, "-"},
+		{Fenster{}, errors.New("nicht lesbar"), "?"},
+	} {
+		if ist := wasVorneIst(c.f, c.err); ist != c.soll {
+			t.Errorf("%+v: %q statt %q", c.f, ist, c.soll)
+		}
+	}
 }

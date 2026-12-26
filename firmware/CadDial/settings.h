@@ -10,11 +10,12 @@ struct Settings {
   int hell  = 6;    // 1..10, Display und Lichtring
   int bild  = 0;    // 0..3 = 0/90/180/270 Grad
   int autom = 1;    // Programm vom PC umschalten lassen
+  int nur   = 1;    // Hauptbild wirkt nur, wenn das Programm am PC vorne ist
   int hint  = 1;    // Lichtring blinkt, wenn Claude wartet oder fertig ist
   int rechner = 0;  // 0 = auto (sagt das Hilfsprogramm), 1 = Windows oder Linux, 2 = Mac
   int tast  = 0;    // Tastatur des Computers: 0 = auto, sonst Nummer aus LAYOUTS
 };
-enum { S_TEMPO, S_DIR, S_HELL, S_BILD, S_AUTO, S_HINT, S_RECH, S_TAST, S_BACK, S_COUNT };
+enum { S_TEMPO, S_DIR, S_HELL, S_BILD, S_AUTO, S_NUR, S_HINT, S_RECH, S_TAST, S_BACK, S_COUNT };
 
 // Eingestellte Sprache der Tastatur am Computer, Kuerzel wie beim Hilfsprogramm
 struct Layout { const char* code; const char* name; };
@@ -35,6 +36,7 @@ static const SetRow SET_ROWS[S_BACK] = {
   {"Helligkeit", "hell",  &Settings::hell,  1, 10},
   {"Bild",       "bild",  &Settings::bild,  0, 3},
   {"Automatik",  "auto",  &Settings::autom, 0, 1},
+  {"Auto-Pause", "nur", &Settings::nur, 0, 1},
   {"Claude blinkt", "hint", &Settings::hint, 0, 1},
   {"Computer",   "rech",  &Settings::rechner, 0, 2},
   {"Tastatur",   "tast",  &Settings::tast,  0, LAYOUT_COUNT},
@@ -53,7 +55,7 @@ static void setText(const Settings& s, int row, char* out, size_t n) {
   switch (row) {
     case S_DIR:  snprintf(out, n, "%s", s.dir ? "umgekehrt" : "normal"); break;
     case S_BILD: snprintf(out, n, "%d Grad", s.bild * 90); break;
-    case S_AUTO: case S_HINT: snprintf(out, n, "%s", s.*SET_ROWS[row].val ? "an" : "aus"); break;
+    case S_AUTO: case S_NUR: case S_HINT: snprintf(out, n, "%s", s.*SET_ROWS[row].val ? "an" : "aus"); break;
     case S_RECH: snprintf(out, n, "%s", s.rechner == 2 ? "Mac" : s.rechner ? "PC" : "auto"); break;
     case S_TAST: snprintf(out, n, "%s", s.tast ? LAYOUTS[s.tast - 1].name : "auto"); break;
     default:     snprintf(out, n, "%d", s.*SET_ROWS[row].val);

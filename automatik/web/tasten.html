@@ -353,7 +353,7 @@ $('form').onsubmit = e => {
   tun($('speichern'), async () => {
     await befehl('SETZE', P.name, seite, feld, a === 'taste' ? wahl.mod : 0, a === 'taste' ? wahl.key : 0, name, a === 'text' ? text : '');
     await ladeTasten(P.name); zeichne();
-  }, 'Gespeichert. Du kannst das Feld gleich ausprobieren.');
+  }, `Gespeichert. Probier es in ${P.name} aus.`);
 };
 $('zurueck').onclick = () => tun($('zurueck'), async () => { await befehl('ZURUECK', P.name, seite, feld); await ladeTasten(P.name); zeichne(); }, 'Das Feld ist wieder wie am Anfang.');
 $('allesZurueck').onclick = () => {

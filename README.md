@@ -60,8 +60,9 @@ Mit einem kleinen Hilfsprogramm am Computer wechselt CadDial von selbst zum Prog
 
 Es startet danach bei jeder Anmeldung mit. **Linux mit GNOME (Ubuntu, Zorin, Fedora): nach dem Einrichten einmal ab- und wieder anmelden.**
 
+- **Pause:** Ist ein anderes Fenster vorne, zum Beispiel der Browser, zeigt CadDial „Pause“, und Ring, Wischen und Tasten bewirken nichts. So verstellst du nirgends aus Versehen etwas. Sobald das Programm wieder vorne ist, geht es weiter. Abschalten: Einstellungen → Auto-Pause.
 - Es schickt nur den Programmnamen, den Stand von Claude Code, die Projekt-Liste und die Auslastung des PCs über das USB-Kabel an CadDial, nichts geht ins Internet.
-- Ein Programm, das CadDial nicht kennt, ändert nichts. Wählst du am Gerät von Hand, gilt das bis zum nächsten Fensterwechsel.
+- Wählst du am Gerät ein Programm von Hand, gilt das bis zum nächsten Fensterwechsel. Willst du CadDial in einem Programm benutzen, das es nicht kennt, schalte die Auto-Pause aus.
 - Onshape, Tinkercad und die Webversionen im Browser erkennt es unter Windows und Linux, auf dem Mac nicht.
 - Linux: Unter Wayland geht es mit GNOME ab Version 40, KDE, Sway und Hyprland, mit X11 auf jeder Oberfläche.
 - Abschalten: am Gerät unter Einstellungen → Automatik. Entfernen (Linux, Mac): den Befehl oben mit `bash -s uninstall` statt `bash`. Windows: `%LOCALAPPDATA%\CadDial\caddial-auto.exe uninstall`
@@ -160,6 +161,7 @@ Knopf lang drücken und nach oben auf „Einstellungen“ drehen. Drücken öffn
 | Helligkeit | 1 bis 10, Display und Lichtring |
 | Bild | 0, 90, 180 oder 270 Grad |
 | Automatik | an oder aus |
+| Auto-Pause | an oder aus: Das Hauptbild wirkt nur, wenn das Programm am Computer vorne ist (mit Hilfsprogramm) |
 | Claude blinkt | an oder aus |
 | Computer | auto, PC oder Mac. Am Mac schickt CadDial Cmd statt Strg. |
 | Tastatur | auto oder eine von 11 Sprachen, damit Y, Z und Sonderzeichen stimmen |
@@ -187,6 +189,7 @@ Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bau
 | Beim Aktualisieren bricht der Browser ab | Noch einmal auf „Jetzt installieren“ klicken und „USB JTAG/serial debug unit“ wählen |
 | Bild steht schief | Einstellungen → Bild |
 | Ring läuft verkehrt herum | Einstellungen → Richtung |
+| Auf dem Display steht „Pause“ | Das gewählte Programm ist am Computer nicht vorne. Klick in sein Fenster oder schalte Einstellungen → Auto-Pause aus. |
 | Es schaltet nicht von selbst um | Einstellungen → Automatik muss an sein. Linux: `~/.local/bin/caddial-auto test` zeigt, was erkannt wird. |
 | Claude-Anzeige meldet „Kein Kontakt“ | Hilfsprogramm einrichten und CadDial aktualisieren (beides ab Version 1.4) oder das Kabel neu einstecken. |
 | Claude-Anzeige bleibt auf „Bereit“ | Claude Code neu starten. Es muss schon einmal gelaufen sein, bevor du das Hilfsprogramm einrichtest. |

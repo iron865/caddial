@@ -48,7 +48,7 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.8.0"
+#define VERSION "1.9.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -177,6 +177,16 @@ static void touchInit() {
   Wire.endTransmission();
 }
 
+// ---------- Nur im Programm ----------
+// Das Hilfsprogramm meldet, was am PC vorne ist. Passt es nicht zum gewaehlten Programm, ruht das
+// Hauptbild, damit im Browser oder auf dem Desktop nichts verstellt wird. Ohne Hilfsprogramm
+// (keine Meldung seit 10 s) oder wenn es das Fenster nicht erkennen kann, wirkt alles wie immer.
+static int front = -2;                  // Programm, das vorne ist. -1 = keins von uns, -2 = unbekannt
+static uint32_t pcSeen = 0;             // letzte Zeile vom PC
+static bool paused() {
+  return cfg.nur && front != -2 && front != profile && pcSeen && millis() - pcSeen < 10000;
+}
+
 // ---------- Hilfen ----------
 static void showRing() {
   ring.setBrightness(setRing(cfg));
@@ -185,7 +195,9 @@ static void showRing() {
   for (int i = 0; i < P_LED_N; i++)
     ring.setPixelColor(i, screen == CLAUDE ? claudeRing(claudeNow(claude, millis()), i, millis())
                         : screen == PC     ? pcRing(pcStand, millis())
-                                           : p >= 0 ? profileRing(PROFILES[p], i) : 0x303030);
+                        : p < 0            ? 0x303030
+                        : screen == MAIN && paused() ? profileRing(PROFILES[p], i) >> 3 & 0x1F1F1F      // Pause: nur noch schwach
+                                                     : profileRing(PROFILES[p], i));
   ring.show();
 }
 static void used() {
@@ -208,7 +220,7 @@ static void wheel(uint8_t mod, int steps, int side, uint32_t now) {
 }
 static void sendAction(const Action& a) {
   letGo();
-  if (!a.text && !a.key) return;        // Feld ohne Belegung
+  if (paused() || (!a.text && !a.key)) return;               // Feld ohne Belegung
   if (a.text) {                         // Befehl eintippen, vorher laufenden abbrechen
     hid.tap(0, KEY_ESC); delay(30);
     for (const char* c = a.text; *c; c++) { hid.tap(0, *c); delay(8); }
@@ -316,6 +328,12 @@ static bool handleEditor(char* line) {
     for (auto& p : PROFILES)
       Serial.printf("P\t%s\t%06X\t%d\t%u\n", p.name, (unsigned)p.rgb, p.pages, (unsigned)own[&p - PROFILES].size());
     Serial.printf("ENDE\n");
+    return true;
+  }
+  if (!strcmp(f[0], "VORN")) {          // VORN <Programm, - = keins davon, ? = nicht erkennbar>
+    if (n != 2 || !*f[1]) { Serial.printf("FEHLER\tAngaben ungueltig\n"); return true; }
+    front = !strcmp(f[1], "?") ? -2 : profileByName(f[1]);
+    Serial.printf("OK\n");
     return true;
   }
   if (!strcmp(f[0], "SYSTEM")) {        // SYSTEM <pc|mac> <Tastatur, - = unbekannt>
@@ -453,6 +471,7 @@ static void handleSerial() {
     if (ok) line[len] = 0;
     len = 0;
     if (!ok) continue;
+    pcSeen = millis() ? millis() : 1;
     if (!strncmp(line, "APP ", 4) && cfg.autom)
       for (int i = 0; i < PROFILE_COUNT; i++) if (!strcmp(line + 4, PROFILES[i].name)) pending = i;
     if (!strncmp(line, "CLAUDE ", 7)) {
@@ -518,6 +537,7 @@ static void handleKnob(uint32_t now) {
     redraw = true;
     return;
   }
+  if (paused()) return;
   const Profile& p = PROFILES[profile];
   const Mode& m = p.mode[mode];
   switch (m.type) {
@@ -638,7 +658,7 @@ static void handleTouch(uint32_t now) {
       tapBlocked = keyDown;
       sx = lx = x; sy = ly = y;
       hit = uiHit(x, y);
-      if (screen == MAIN && hit >= 0 && !tapBlocked) { pressedKey = hit; redraw = true; }
+      if (screen == MAIN && hit >= 0 && !tapBlocked && !paused()) { pressedKey = hit; redraw = true; }
     }
     if (screen == CLAUDE && projekte.offen) {                // in der Liste blaettern
       int v = (ly - y) / 36;
@@ -651,7 +671,7 @@ static void handleTouch(uint32_t now) {
       return;
     }
     if (!swiping && abs(x - sx) + abs(y - sy) > 6) swiping = true;
-    if (swiping) {
+    if (swiping && !paused()) {
       const Mode& m = PROFILES[profile].mode[mode];
       if (m.scroll) {                   // ein Radschritt je SCROLL_PX, Rest bleibt stehen
         int v = (y - ly) / SCROLL_PX, h = (x - lx) / SCROLL_PX;
@@ -748,6 +768,12 @@ void loop() {
   handleTouch(now);
   handleSerial();
   burstTick(millis());
+  static bool wasPaused = false;
+  if (paused() != wasPaused) {
+    wasPaused = !wasPaused;
+    if (wasPaused) { letGo(); pressedKey = -1; }             // nichts gedrueckt halten, waehrend ein anderes Fenster vorne ist
+    if (screen == MAIN) { redraw = true; if (!dimmed) showRing(); }
+  }
   hintTick(millis());
   drag.tick(millis());
   if (wheelMod && millis() - wheelTime > 250) wheelRelease();
@@ -786,7 +812,7 @@ void loop() {
     else if (screen == CLAUDE && projekte.offen) uiProjekte(canvas, projekte);
     else if (screen == CLAUDE) uiClaude(canvas, claude, now);
     else if (screen == PC)    uiPc(canvas, pcStand, now, pcSince);
-    else                      uiMain(canvas, PROFILES[profile], mode, page, pressedKey);
+    else                      uiMain(canvas, PROFILES[profile], mode, page, pressedKey, paused());
     canvas.pushSprite(0, 0);
   }
   if (!dimmed && millis() - lastUse > DIM_MS) {
