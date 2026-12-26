@@ -21,6 +21,7 @@ var (
 	user32        = windows.NewLazySystemDLL("user32.dll")
 	getWindowText = user32.NewProc("GetWindowTextW")
 	getLastInput  = user32.NewProc("GetLastInputInfo")
+	getKeyboard   = user32.NewProc("GetKeyboardLayout")
 	getTickCount  = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetTickCount")
 )
 
@@ -163,4 +164,19 @@ func untaetig() (time.Duration, bool) {
 	}
 	jetzt, _, _ := getTickCount.Call()
 	return time.Duration(uint32(jetzt)-i.um) * time.Millisecond, true
+}
+
+const rechnerArt = "pc"
+
+// tastatur fragt nach der Belegung im Fenster, das vorne ist: Windows merkt sie sich je Programm.
+func tastatur() string {
+	var pid uint32
+	faden, _ := windows.GetWindowThreadProcessId(windows.GetForegroundWindow(), &pid)
+	h, _, _ := getKeyboard.Call(uintptr(faden))
+	if k := uint16(h >> 16); k>>12 != 0xf { // die obere Haelfte nennt die Tastatur, 0xf... ist eine Sonderform
+		if s := kuerzelWindows(k); s != "-" {
+			return s
+		}
+	}
+	return kuerzelWindows(uint16(h))
 }

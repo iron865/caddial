@@ -1,0 +1,25 @@
+# Prueft das Hilfsprogramm auf echten Rechnern mit Windows, macOS und Linux.
+name: Prüfen
+on:
+  push:
+    paths: ['automatik/**', 'firmware/CadDial/profile.h', '.github/workflows/pruefen.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hilfsprogramm:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: automatik/go.mod
+          cache-dependency-path: automatik/go.sum
+      - run: go test -v .
+        working-directory: automatik
+        env:
+          CGO_ENABLED: 0

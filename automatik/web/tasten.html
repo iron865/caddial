@@ -100,11 +100,11 @@ input[type=radio],input[type=checkbox]{width:20px;height:20px;accent-color:var(-
         </fieldset>
         <div class="zeile" id="tasteTeil" style="gap:16px">
           <button type="button" class="fang" id="fang"></button>
-          <p class="leise">Anklicken und dann die Taste am Computer drücken, zum Beispiel Strg + D. Oder hier auswählen:</p>
+          <p class="leise">Anklicken und dann die Taste am Computer drücken, zum Beispiel <span class="strg">Strg</span>&nbsp;+&nbsp;D. Oder hier auswählen:</p>
           <div class="zusatz">
-            <label><input type="checkbox" id="m1">Strg</label>
+            <label><input type="checkbox" id="m1"><span class="strg">Strg</span></label>
             <label><input type="checkbox" id="m2">Umschalt</label>
-            <label><input type="checkbox" id="m4">Alt</label>
+            <label><input type="checkbox" id="m4"><span class="alt">Alt</span></label>
           </div>
           <select id="taste" aria-label="Taste"></select>
         </div>
@@ -199,14 +199,16 @@ for (const g in GRUPPEN) for (const t of GRUPPEN[g]) NAMEN[t.c] = t.n;
 const CODES = {Escape: 0xB1, Tab: 0xB3, Enter: 0xB0, ' ': 32, Backspace: 0xB2, Delete: 0xD4, Insert: 0xD1, Home: 0xD2, End: 0xD5, PageUp: 0xD3, PageDown: 0xD6,
   ArrowUp: 0xDA, ArrowDown: 0xD9, ArrowLeft: 0xD8, ArrowRight: 0xD7};
 const NUM = {Add: 0xDF, Subtract: 0xDE, Multiply: 0xDD, Divide: 0xDC, Decimal: 0xEB, Enter: 0xE0, 0: 0xEA};
-const kombi = (mod, key) => [mod & 1 && 'Strg', mod & 2 && 'Umschalt', mod & 4 && 'Alt', key ? NAMEN[key] || 'Taste ' + key : ''].filter(Boolean).join(' + ');
+// Am Mac schickt CadDial Cmd, wo sonst Strg steht
+const MAC = /^Mac/.test(navigator.platform), STRG = MAC ? 'Cmd' : 'Strg', ALT = MAC ? 'Option' : 'Alt';
+const kombi = (mod, key) => [mod & 1 && STRG, mod & 2 && 'Umschalt', mod & 4 && ALT, key ? NAMEN[key] || 'Taste ' + key : ''].filter(Boolean).join(' + ');
 
 // Gedrückte Taste -> {mod, key}, null = nur eine Zusatztaste, Text = geht nicht
 function ausEreignis(e) {
   if (['Control', 'Shift', 'Alt', 'AltGraph', 'Meta', 'OS', 'CapsLock', 'NumLock'].includes(e.key)) return null;
-  if (e.metaKey) return 'Die Windows- oder Cmd-Taste geht nicht.';
+  if (MAC ? e.ctrlKey : e.metaKey) return MAC ? 'Die Taste ctrl geht hier nicht, nimm Cmd.' : 'Die Windows-Taste geht nicht.';
   const altgr = e.getModifierState('AltGraph');
-  let mod = altgr ? 0 : (e.ctrlKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0), m;
+  let mod = altgr ? 0 : (e.ctrlKey || e.metaKey ? 1 : 0) | (e.shiftKey ? 2 : 0) | (e.altKey ? 4 : 0), m;
   if ((m = /^Numpad(\d|Add|Subtract|Multiply|Divide|Decimal|Enter)$/.exec(e.code))) return {mod, key: NUM[m[1]] || 0xE0 + +m[1]};
   if (CODES[e.key]) return {mod, key: CODES[e.key]};
   if ((m = /^F(\d+)$/.exec(e.key)) && m[1] <= 12) return {mod, key: 0xC1 + +m[1]};
@@ -381,6 +383,9 @@ for (const g in GRUPPEN) {
   $('taste').append(o);
 }
 $('taste').prepend(new Option('Taste wählen', ''));
+
+document.querySelectorAll('.strg').forEach(x => x.textContent = STRG);
+document.querySelectorAll('.alt').forEach(x => x.textContent = ALT);
 
 $('verbinden').onclick = async () => {
   if (!lokal) {

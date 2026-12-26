@@ -14,7 +14,7 @@ import (
 	"go.bug.st/serial"
 )
 
-const version = "1.7.0"
+const version = "1.8.0"
 
 func main() {
 	befehl := "install"
@@ -80,8 +80,9 @@ func main() {
 
 func laufen() {
 	var port, letztes, gemeldet string
-	var kannClaude, kannProjekte, kannPC, pcOffen bool
-	var gemeldetUm, listeUm, geprueftUm, pcUm time.Time
+	var kannClaude, kannProjekte, kannPC, kannSystem, pcOffen bool
+	var gemeldetUm, listeUm, geprueftUm, pcUm, systemUm time.Time
+	var system string
 	var liste string
 	projekte := ladeProjekte()
 	stumm := map[string]bool{} // Geraete, die kein CadDial sind
@@ -115,6 +116,7 @@ func laufen() {
 					port, letztes, gemeldet, liste = p, "", "", ""
 					kannClaude, kannProjekte = abFassung(antwort, 1, 4), abFassung(antwort, 1, 6)
 					kannPC, pcOffen = abFassung(antwort, 1, 7), false
+					kannSystem, system, systemUm = abFassung(antwort, 1, 8), "", time.Time{}
 					geprueftUm = time.Time{}
 				case err == nil:
 					stumm[p] = true
@@ -136,6 +138,13 @@ func laufen() {
 					continue
 				}
 				gemeldet, gemeldetUm = neu, time.Now()
+			}
+		}
+		// Mac oder PC, und welche Tastatur: Danach richten sich die Tasten, die CadDial schickt
+		if kannSystem && time.Since(systemUm) > 30*time.Second {
+			systemUm = time.Now()
+			if neu := systemZeile(); neu != system && sendeAlle(port, []string{neu}) == nil {
+				system = neu
 			}
 		}
 		// Ist die PC-Anzeige offen, bekommt sie jede Sekunde neue Werte. Sonst nur nachfragen.

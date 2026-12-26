@@ -145,6 +145,45 @@ func liesNvidia(aus string) (w werte, ok bool) {
 	return w, ok
 }
 
+// ---------- Windows: Zaehler der Grafikkarten ----------
+
+type zaehlwert struct {
+	name string
+	wert float64
+}
+
+// karteAus holt die Kennung "0x00000000_0x0000c8e4" aus Namen wie
+// "pid_1234_luid_0x00000000_0x0000C8E4_phys_0_eng_3_engtype_3D".
+func karteAus(name string) string {
+	name = strings.ToLower(name)
+	i := strings.Index(name, "luid_")
+	if i < 0 {
+		return ""
+	}
+	f := strings.SplitN(name[i+5:], "_", 3)
+	if len(f) < 2 {
+		return ""
+	}
+	return f[0] + "_" + f[1]
+}
+
+// gpuLast rechnet wie der Task-Manager: Je Einheit der Karte alle Programme zusammen, dann zaehlt
+// die Einheit, die am meisten zu tun hat.
+func gpuLast(alle []zaehlwert) map[string]int {
+	einheit := map[string]float64{}
+	for _, z := range alle {
+		if i := strings.Index(z.name, "luid_"); i >= 0 {
+			einheit[strings.ToLower(z.name[i:])] += z.wert
+		}
+	}
+	karten := map[string]int{}
+	for n, v := range einheit {
+		k := karteAus(n)
+		karten[k] = max(karten[k], begrenzt(int(v+0.5)))
+	}
+	return karten
+}
+
 // ---------- Ausgaben der Mac-Programme ps, ioreg und vm_stat ----------
 
 func macCpu(ps string, kerne int) int {

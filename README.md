@@ -30,6 +30,24 @@ Das Skript lädt das Flashprogramm von Espressif selbst herunter und fragt nach,
 
 > **Achtung:** Die bisherige Software auf dem Gerät wird überschrieben. Zieh andere ESP32-Boards vorher ab.
 
+## Läuft das auch bei mir?
+
+CadDial meldet sich als normale Maus und Tastatur an. Zoom, Drehen, Tasten und Einstellungen gehen darum an **jedem** Computer mit USB, ganz ohne Hilfsprogramm. Mit dem Hilfsprogramm kommt mehr dazu:
+
+| | Windows 10/11 | Mac | Linux |
+|---|---|---|---|
+| Maus, Tasten, Zoom | ja | ja | ja |
+| Mac-Taste und Tastatur von selbst richtig | ja | ja | ja |
+| Wechselt zum Programm, das vorne ist | ja | ja, aber keine Browserseiten | ja, mit X11 überall, mit Wayland in GNOME ab 40, KDE, Sway und Hyprland |
+| Claude-Anzeige und Projekte | ja | ja, Chats im Fenster zählen nicht mit | ja |
+| PC-Anzeige: CPU und RAM | ja | ja | ja |
+| PC-Anzeige: Grafikkarte | jede Marke | jede | AMD, Intel, NVIDIA (mit `nvidia-smi`) |
+| Temperaturen | Grafikkarte | nein | CPU und Grafikkarte |
+
+Ohne Hilfsprogramm stellst du **Mac** und eine andere **Tastatur-Sprache** einmal am Gerät ein: Einstellungen → Computer und Tastatur.
+
+Am echten Gerät ausprobiert ist bisher Linux mit GNOME und AMD-Karte. Unter Windows, KDE und Sway lief das Hilfsprogramm bisher nur in einer nachgebauten Umgebung ohne Gerät, auf einem Mac und mit Hyprland noch gar nicht. Klappt etwas nicht, schreib bitte ein [Issue](https://github.com/iron865/caddial/issues).
+
 ## Automatisch umschalten (freiwillig)
 
 Mit einem kleinen Hilfsprogramm am Computer wechselt CadDial von selbst zum Programm, das gerade vorne ist.
@@ -45,10 +63,8 @@ Es startet danach bei jeder Anmeldung mit. **Linux mit GNOME (Ubuntu, Zorin, Fed
 - Es schickt nur den Programmnamen, den Stand von Claude Code, die Projekt-Liste und die Auslastung des PCs über das USB-Kabel an CadDial, nichts geht ins Internet.
 - Ein Programm, das CadDial nicht kennt, ändert nichts. Wählst du am Gerät von Hand, gilt das bis zum nächsten Fensterwechsel.
 - Onshape, Tinkercad und die Webversionen im Browser erkennt es unter Windows und Linux, auf dem Mac nicht.
-- Linux: unter Wayland geht es mit GNOME ab Version 45, mit X11 auf jeder Oberfläche.
+- Linux: Unter Wayland geht es mit GNOME ab Version 40, KDE, Sway und Hyprland, mit X11 auf jeder Oberfläche.
 - Abschalten: am Gerät unter Einstellungen → Automatik. Entfernen (Linux, Mac): den Befehl oben mit `bash -s uninstall` statt `bash`. Windows: `%LOCALAPPDATA%\CadDial\caddial-auto.exe uninstall`
-
-Bisher am echten Gerät nur unter Linux ausprobiert. Klappt es unter Windows oder Mac nicht, schreib bitte ein [Issue](https://github.com/iron865/caddial/issues).
 
 ## Claude-Anzeige
 
@@ -84,13 +100,7 @@ In der Claude-Anzeige am **Ring drehen**: Es erscheint eine Liste, woran du mit 
 
 Der Lichtring zeigt den Zustand: **grün** ist ruhig, **gelb** heißt viel zu tun oder ab 80 Grad, **rot** am Anschlag oder ab 90 Grad.
 
-| System | Was zu sehen ist |
-|---|---|
-| Linux | alles bei AMD-Karten (Treiber amdgpu) und NVIDIA-Karten (mit `nvidia-smi`), bei Intel-Grafik nur CPU und RAM |
-| Windows | CPU und RAM, die Grafikkarte nur bei NVIDIA, keine CPU-Temperatur |
-| Mac | CPU, GPU und RAM, keine Temperaturen |
-
-Auch dafür muss das Hilfsprogramm laufen. Am echten Gerät ausprobiert ist es bisher nur unter Linux mit AMD-Karte.
+Auch dafür muss das Hilfsprogramm laufen. Was dein System hergibt, steht in der [Tabelle oben](#läuft-das-auch-bei-mir).
 
 <br clear="right">
 
@@ -151,6 +161,8 @@ Knopf lang drücken und nach oben auf „Einstellungen“ drehen. Drücken öffn
 | Bild | 0, 90, 180 oder 270 Grad |
 | Automatik | an oder aus |
 | Claude blinkt | an oder aus |
+| Computer | auto, PC oder Mac. Am Mac schickt CadDial Cmd statt Strg. |
+| Tastatur | auto oder eine von 11 Sprachen, damit Y, Z und Sonderzeichen stimmen |
 
 <img src="docs/img/einstellungen.png" width="240" alt="Einstellungsmenü"> <img src="docs/img/helligkeit.png" width="240" alt="Helligkeit ändern">
 
@@ -179,7 +191,8 @@ Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bau
 | Claude-Anzeige meldet „Kein Kontakt“ | Hilfsprogramm einrichten und CadDial aktualisieren (beides ab Version 1.4) oder das Kabel neu einstecken. |
 | Claude-Anzeige bleibt auf „Bereit“ | Claude Code neu starten. Es muss schon einmal gelaufen sein, bevor du das Hilfsprogramm einrichtest. |
 | Zeiger landet nach dem Drehen versetzt | In Windows die „Zeigerbeschleunigung“ ausschalten |
-| Y und Z vertauscht (englische Tastatur) | in `CadDial.ino` `KEY_LAYOUT` auf `KeyboardLayout_en_US` |
+| Y und Z oder Zeichen vertauscht | Einstellungen → Tastatur auf die Sprache stellen, die am Computer eingestellt ist |
+| Am Mac tun die Tasten nichts | Einstellungen → Computer auf „Mac“ |
 | Zurück zur alten Software | Sicherung aufspielen: `esptool --chip esp32s3 write-flash 0x0 backup_….bin`. Elecrows Software gibt es [hier](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display). |
 
 ## Selbst anpassen
@@ -195,10 +208,10 @@ Einzelne Tasten änderst du am einfachsten im [Tasten-Editor](#eigene-tasten). P
 | Partition Scheme | 16M Flash (3MB APP/9.9MB FATFS) |
 | PSRAM | OPI PSRAM |
 
-Das Hilfsprogramm liegt in [`automatik`](automatik/), `bash automatik/bauen.sh` baut es für alle Systeme (braucht Go). Neue Programme trägst du dort in `apps.go` ein.
+Das Hilfsprogramm liegt in [`automatik`](automatik/), `bash automatik/bauen.sh` baut es für alle Systeme (braucht Go). Neue Programme trägst du dort in `apps.go` ein. Bei jeder Änderung prüft GitHub es auf Rechnern mit Windows, macOS und Linux.
 
 ## Lizenz
 
-Der Code steht unter der [MIT-Lizenz](LICENSE). Verwendet werden [LovyanGFX](https://github.com/lovyan03/LovyanGFX), [Adafruit NeoPixel](https://github.com/adafruit/Adafruit_NeoPixel) (LGPL-3.0), [Arduino-ESP32](https://github.com/espressif/arduino-esp32) und [ESP Web Tools](https://github.com/esphome/esp-web-tools) (Apache-2.0), im Hilfsprogramm [go.bug.st/serial](https://github.com/bugst/go-serial) und [xgb](https://github.com/jezek/xgb) (BSD). Die Startsequenz des Displays in `panel.h` stammt aus dem Beispielcode von Elecrow.
+Der Code steht unter der [MIT-Lizenz](LICENSE). Verwendet werden [LovyanGFX](https://github.com/lovyan03/LovyanGFX), [Adafruit NeoPixel](https://github.com/adafruit/Adafruit_NeoPixel) (LGPL-3.0), [Arduino-ESP32](https://github.com/espressif/arduino-esp32) und [ESP Web Tools](https://github.com/esphome/esp-web-tools) (Apache-2.0), im Hilfsprogramm [go.bug.st/serial](https://github.com/bugst/go-serial), [xgb](https://github.com/jezek/xgb) und [dbus](https://github.com/godbus/dbus) (BSD). Die Startsequenz des Displays in `panel.h` stammt aus dem Beispielcode von Elecrow.
 
 CadDial ist ein privates Projekt und gehört nicht zu Elecrow oder den Herstellern der genannten Programme.

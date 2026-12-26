@@ -48,12 +48,11 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.7.0"
+#define VERSION "1.8.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
 static constexpr uint32_t DIM_MS = 5UL * 60 * 1000;   // Display nach 5 min dimmen
-#define KEY_LAYOUT KeyboardLayout_de_DE  // en_US bei englischem Tastaturlayout
 
 // ---------- Pins des CrowPanel 1.46" ----------
 enum { P_ENC_A = 45, P_ENC_B = 42, P_KEY = 41, P_LED = 48, P_LED_N = 8, P_BL = 46,
@@ -88,6 +87,7 @@ static struct UsbName { UsbName() { USB.productName("CadDial"); } } usbName;
 USBHIDMouse mouse;
 USBHIDKeyboard keyboard;
 struct UsbHid {
+  bool mac = false;
   void modDown(uint8_t m) {
     if (m & C) keyboard.press(KEY_LEFT_CTRL);
     if (m & S) keyboard.press(KEY_LEFT_SHIFT);
@@ -99,9 +99,14 @@ struct UsbHid {
     if (m & C) keyboard.release(KEY_LEFT_CTRL);
   }
   void tap(uint8_t m, uint8_t k) {
-    if (m) { modDown(m); delay(12); }
+    bool cmd = mac && (m & C);          // am Mac heisst es Cmd + Z statt Strg + Z
+    if (cmd) { m &= ~C; keyboard.press(KEY_LEFT_GUI); }
+    if (m) modDown(m);
+    if (m || cmd) delay(12);
     keyboard.press(k); delay(18); keyboard.release(k);
-    if (m) { delay(8); modUp(m); }
+    if (m || cmd) delay(8);
+    if (m) modUp(m);
+    if (cmd) keyboard.release(KEY_LEFT_GUI);
   }
   void btnDown(uint8_t b) { mouse.press(b); }
   void btnUp(uint8_t b)   { mouse.release(b); }
@@ -220,6 +225,26 @@ struct NvsKey {                         // "t_SolidCraft" = Tempo, "k_SolidCraft
   NvsKey(char kind, int p) { snprintf(s, sizeof(s), "%c_%s", kind, PROFILES[p].name); }
 };
 
+// ---------- Worauf sich CadDial am Computer einstellt ----------
+static const uint8_t* const LAYOUT_MAP[LAYOUT_COUNT] = {     // Reihenfolge wie LAYOUTS
+  KeyboardLayout_de_DE, KeyboardLayout_en_US, KeyboardLayout_es_ES, KeyboardLayout_fr_CH, KeyboardLayout_fr_FR, KeyboardLayout_it_IT,
+  KeyboardLayout_pt_PT, KeyboardLayout_sv_SE, KeyboardLayout_da_DK, KeyboardLayout_hu_HU, KeyboardLayout_pt_BR,
+};
+static int toldMac = 0, toldLayout = 1; // vom Hilfsprogramm gemeldet, gilt bei "auto". Ohne Meldung: PC, Deutsch
+static int layoutNow() { return cfg.tast ? cfg.tast : toldLayout; }
+static void applySystem() {
+  hid.mac = cfg.rechner ? cfg.rechner == 2 : toldMac;
+  keyboard.begin(LAYOUT_MAP[layoutNow() - 1]);
+}
+static const char* setupFoot() {
+  static char s[32];
+  if (setSel == S_TEMPO)                      snprintf(s, sizeof(s), "nur %s", PROFILES[profile].name);
+  else if (setSel == S_RECH && !cfg.rechner)  snprintf(s, sizeof(s), "jetzt %s", hid.mac ? "Mac" : "PC");
+  else if (setSel == S_TAST && !cfg.tast)     snprintf(s, sizeof(s), "jetzt %s", LAYOUTS[layoutNow() - 1].name);
+  else return "Knopf = OK";
+  return s;
+}
+
 static void loadSettings() {
   for (auto& r : SET_ROWS) cfg.*r.val = setLimit(prefs.getInt(r.key, cfg.*r.val), r.lo, r.hi);
   for (int i = 0; i < PROFILE_COUNT; i++) {
@@ -291,6 +316,17 @@ static bool handleEditor(char* line) {
     for (auto& p : PROFILES)
       Serial.printf("P\t%s\t%06X\t%d\t%u\n", p.name, (unsigned)p.rgb, p.pages, (unsigned)own[&p - PROFILES].size());
     Serial.printf("ENDE\n");
+    return true;
+  }
+  if (!strcmp(f[0], "SYSTEM")) {        // SYSTEM <pc|mac> <Tastatur, - = unbekannt>
+    int m = n != 3 ? -1 : !strcmp(f[1], "mac") ? 1 : !strcmp(f[1], "pc") ? 0 : -1;
+    if (m < 0) { Serial.printf("FEHLER\tAngaben ungueltig\n"); return true; }
+    int k = layoutByCode(f[2]);
+    if (m != toldMac) { toldMac = m; prefs.putInt("smac", m); }
+    if (k && k != toldLayout) { toldLayout = k; prefs.putInt("skb", k); }
+    applySystem();
+    if (screen == SETUP) redraw = true;
+    Serial.printf("OK\n");
     return true;
   }
   if (!strcmp(f[0], "PC?") || !strcmp(f[0], "PC")) {         // Antwort: OK und ob die Anzeige zu sehen ist
@@ -468,6 +504,7 @@ static void handleKnob(uint32_t now) {
       setChange(cfg, setSel, s);
       ledcWrite(P_BL, setBacklight(cfg));
       if (setSel == S_BILD) lcd.setRotation(cfg.bild);
+      if (setSel == S_RECH || setSel == S_TAST) applySystem();
       showRing();
     } else {
       setSel = constrain(setSel + s, 0, S_COUNT - 1);
@@ -659,7 +696,7 @@ void setup() {
   delay(50);
 
   mouse.begin();
-  keyboard.begin(KEY_LAYOUT);
+  keyboard.begin(KeyboardLayout_de_DE);  // die richtige Belegung setzt applySystem()
   USB.begin();
 
   prefs.begin("caddial");
@@ -667,6 +704,10 @@ void setup() {
   String app = prefs.getString("app", "");
   for (int i = 0; i < PROFILE_COUNT; i++) if (app == PROFILES[i].name) profile = i;
   cfg.tempo = memo[profile].tempo;
+
+  toldMac = prefs.getInt("smac", 0) == 1;
+  toldLayout = setLimit(prefs.getInt("skb", 1), 1, LAYOUT_COUNT);
+  applySystem();
 
   lcd.init();
   lcd.setRotation(cfg.bild);
@@ -741,7 +782,7 @@ void loop() {
   if (redraw && !drag.active()) {       // waehrend einer Bewegung nicht zeichnen
     redraw = false;
     if (screen == MENU)       uiMenu(canvas, menuSel);
-    else if (screen == SETUP) uiSetup(canvas, cfg, setSel, setEdit, PROFILES[profile].name);
+    else if (screen == SETUP) uiSetup(canvas, cfg, setSel, setEdit, setupFoot());
     else if (screen == CLAUDE && projekte.offen) uiProjekte(canvas, projekte);
     else if (screen == CLAUDE) uiClaude(canvas, claude, now);
     else if (screen == PC)    uiPc(canvas, pcStand, now, pcSince);

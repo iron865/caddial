@@ -79,9 +79,8 @@ template <class G> void uiMenu(G& g, int sel) {
     snprintf(s, n, "%s", i == M_OFF ? "Ausschalten" : i == M_SETUP ? "Einstellungen" : PROFILES[i - M_APPS].name);
   });
 }
-template <class G> void uiSetup(G& g, const Settings& c, int sel, bool edit, const char* program) {
-  char foot[32];
-  snprintf(foot, sizeof(foot), sel == S_TEMPO ? "nur %s" : "Knopf = OK", program);
+// foot: Hinweis zur gewaehlten Zeile
+template <class G> void uiSetup(G& g, const Settings& c, int sel, bool edit, const char* foot) {
   uiWheel(g, "Einstellungen", sel, S_COUNT, edit ? 0xFFC53D : 0x2FA8FF,
           edit ? "drehen = Wert" : foot, [&](int i, char* s, size_t n) {
     if (i == S_BACK) { snprintf(s, n, "Fertig"); return; }

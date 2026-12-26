@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var wurzel = "" // nur fuer die Tests
@@ -52,7 +53,61 @@ func cpuGrad() int {
 			}
 		}
 	}
+	// Andere Rechner melden sie als "Thermal Zone"
+	zonen, _ := filepath.Glob(wurzel + "/sys/class/thermal/thermal_zone*/type")
+	for _, z := range zonen {
+		b, _ := os.ReadFile(z)
+		n := strings.ToLower(strings.TrimSpace(string(b)))
+		if n == "x86_pkg_temp" || n == "tcpu" || strings.HasPrefix(n, "cpu") || strings.HasPrefix(n, "soc") {
+			if v, ok := liesZahl(filepath.Join(filepath.Dir(z), "temp")); ok && v > 0 {
+				return int((v + 500) / 1000)
+			}
+		}
+	}
 	return -1
+}
+
+// intel: Die Treiber i915 und xe sagen nur, wie lange die Grafikeinheit geschlafen hat.
+// Der Rest der Zeit ist Arbeit.
+type ruhestand struct {
+	ms int64
+	um time.Time
+}
+
+var intelRuhe = map[string]ruhestand{}
+
+func intel(jetzt time.Time) (w werte, ok bool) {
+	w = unbekannt
+	for _, muster := range []string{"card*/gt/gt*/rc6_residency_ms", "card*/device/tile*/gt*/gtidle/idle_residency_ms", "card*/power/rc6_residency_ms"} {
+		dateien, _ := filepath.Glob(wurzel + "/sys/class/drm/" + muster)
+		for _, d := range dateien {
+			ms, gut := liesZahl(d)
+			if !gut {
+				continue
+			}
+			ok = true
+			alt, da := intelRuhe[d]
+			dt := jetzt.Sub(alt.um).Milliseconds()
+			if da && dt < 200 {
+				continue
+			}
+			intelRuhe[d] = ruhestand{ms, jetzt}
+			if da && dt < 10000 && ms >= alt.ms {
+				w.gpu = max(w.gpu, begrenzt(int(100-(ms-alt.ms)*100/dt)))
+			}
+			karte := d[:strings.Index(d, "/card")+5]
+			karte += strings.SplitN(d[len(karte):], "/", 2)[0]
+			if t, _ := filepath.Glob(filepath.Join(karte, "device", "hwmon", "hwmon*", "temp*_input")); len(t) > 0 {
+				if v, gut := liesZahl(t[0]); gut && v > 0 {
+					w.gpuGrad = int((v + 500) / 1000)
+				}
+			}
+		}
+		if ok {
+			break
+		}
+	}
+	return w, ok
 }
 
 // amd liest die Werte, die der Treiber amdgpu bereitstellt. Bei mehreren Karten zaehlt
@@ -87,9 +142,12 @@ func messe() werte {
 	if !ok || w.vramGesamt < 4<<30 { // keine AMD-Karte oder nur die kleine im Prozessor
 		if prog, err := exec.LookPath("nvidia-smi"); err == nil {
 			if n, gut := nvidia(prog); gut {
-				w = n
+				w, ok = n, true
 			}
 		}
+	}
+	if !ok {
+		w, _ = intel(time.Now())
 	}
 	w.cpu, w.cpuGrad = cpuProzent(), cpuGrad()
 	if b, err := os.ReadFile(wurzel + "/proc/meminfo"); err == nil {

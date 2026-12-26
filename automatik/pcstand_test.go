@@ -67,3 +67,21 @@ func TestMac(t *testing.T) {
 		t.Error("RAM", v)
 	}
 }
+
+func TestGpuLast(t *testing.T) {
+	a, b := "0x00000000_0x0000c8e4", "0x00000000_0x00001234"
+	k := gpuLast([]zaehlwert{
+		{"pid_1_luid_0x00000000_0x0000C8E4_phys_0_eng_0_engtype_3D", 30.4},
+		{"pid_2_luid_0x00000000_0x0000C8E4_phys_0_eng_0_engtype_3D", 12},
+		{"pid_1_luid_0x00000000_0x0000C8E4_phys_0_eng_3_engtype_VideoDecode", 40},
+		{"pid_1_luid_0x00000000_0x00001234_phys_0_eng_0_engtype_3D", 5},
+		{"pid_9_luid_0x00000000_0x00001234_phys_0_eng_0_engtype_3D", 99},
+		{"_Total", 500},
+	})
+	if len(k) != 2 || k[a] != 42 || k[b] != 100 {
+		t.Error(k)
+	}
+	if karteAus("luid_0x00000000_0x0000C8E4_phys_0") != a || karteAus("x") != "" || karteAus("luid_1") != "" {
+		t.Error("Kennung")
+	}
+}

@@ -1,6 +1,6 @@
 # Tasten aller Programme
 
-Tasten für Windows und Linux in der Voreinstellung, Stand Dezember 2026. Ändern kannst du sie in [`firmware/CadDial/profile.h`](firmware/CadDial/profile.h).
+Tasten in der Voreinstellung, Stand Dezember 2026. Am Mac schickt CadDial Cmd statt Strg. Ändern kannst du sie im [Tasten-Editor](README.md#eigene-tasten).
 
 ### SolidCraft
 

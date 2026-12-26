@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestMesseLinux(t *testing.T) {
@@ -40,6 +41,29 @@ func TestMesseLinux(t *testing.T) {
 	s("proc/stat", "cpu  130 0 60 850 60 0 0 0 7 7\n")
 	if z := messe().zeile(); z != "PC\t40\t41\t28\t000\t43 Grad\t50 Grad, 1,7 von 16 GB\t8,8 von 32 GB" {
 		t.Errorf("%q", z)
+	}
+	// Intel: 300 von 1000 ms geschlafen = 70 % Arbeit
+	i := "sys/class/drm/card3/gt/gt0/rc6_residency_ms"
+	intelRuhe = map[string]ruhestand{}
+	t0 := time.Now()
+	s(i, "5000\n")
+	s("sys/class/drm/card3/gt/gt1/rc6_residency_ms", "100\n")
+	if w, ok := intel(t0); !ok || w.gpu != -1 {
+		t.Error("Intel, erster Stand:", w, ok)
+	}
+	s(i, "5300\n")
+	s("sys/class/drm/card3/gt/gt1/rc6_residency_ms", "1100\n")
+	if w, _ := intel(t0.Add(time.Second)); w.gpu != 70 {
+		t.Error("Intel:", w)
+	}
+	// Temperatur ohne passenden Sensor
+	os.RemoveAll(filepath.Join(wurzel, "sys/class/hwmon/hwmon1"))
+	s("sys/class/thermal/thermal_zone0/type", "acpitz\n")
+	s("sys/class/thermal/thermal_zone0/temp", "27800\n")
+	s("sys/class/thermal/thermal_zone1/type", "x86_pkg_temp\n")
+	s("sys/class/thermal/thermal_zone1/temp", "61000\n")
+	if g := cpuGrad(); g != 61 {
+		t.Error("Thermal Zone:", g)
 	}
 	// NVIDIA neben der kleinen AMD-Einheit im Prozessor
 	os.RemoveAll(filepath.Join(wurzel, "sys/class/drm/card1"))

@@ -3,8 +3,10 @@ package main
 import (
 	_ "embed"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
+	"golang.org/x/sys/unix"
 )
 
 //go:embed gnome/metadata.json
@@ -29,7 +32,36 @@ const gnomeID = "caddial@iron865.github.io"
 
 func ports() []string {
 	p, _ := filepath.Glob("/dev/serial/by-id/usb-*CadDial*")
+	if len(p) > 0 {
+		return p
+	}
+	// Nicht jedes Linux legt die Namen unter by-id an. Dann hilft der Produktname im Kernel.
+	alle, _ := filepath.Glob("/sys/class/tty/ttyACM*")
+	for _, t := range alle {
+		d, err := filepath.EvalSymlinks(filepath.Join(t, "device"))
+		if err != nil {
+			continue
+		}
+		if b, _ := os.ReadFile(filepath.Join(filepath.Dir(d), "product")); strings.TrimSpace(string(b)) == "CadDial" {
+			p = append(p, "/dev/"+filepath.Base(t))
+		}
+	}
 	return p
+}
+
+// rechteHinweis: Auf vielen Systemen darf man den Anschluss erst nach einer Freigabe benutzen.
+func rechteHinweis() string {
+	for _, p := range ports() {
+		if unix.Access(p, unix.R_OK|unix.W_OK) == nil {
+			continue
+		}
+		gruppe := "dialout"
+		if _, err := user.LookupGroup(gruppe); err != nil {
+			gruppe = "uucp"
+		}
+		return "\n\nEin Schritt fehlt noch, sonst kommt das Programm nicht an das Geraet:\n  sudo usermod -aG " + gruppe + " $USER\nDanach den Computer einmal neu starten."
+	}
+	return ""
 }
 
 func fensterdatei() string { return filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "caddial-fenster") }
@@ -43,7 +75,7 @@ func aktiv() (Fenster, error) {
 		return Fenster{t[0], t[1]}, nil
 	}
 	if os.Getenv("WAYLAND_DISPLAY") != "" {
-		return Fenster{}, errors.New("unter Wayland nur mit GNOME moeglich (nach dem Einrichten einmal neu anmelden)")
+		return aktivWayland()
 	}
 	return aktivX11()
 }
@@ -125,11 +157,15 @@ func einrichten() (string, error) {
 	}
 	text := "Fertig. Die Automatik laeuft und startet ab jetzt von selbst."
 	wayland := os.Getenv("WAYLAND_DISPLAY") != "" || os.Getenv("XDG_SESSION_TYPE") == "wayland"
-	if wayland && strings.Contains(strings.ToUpper(os.Getenv("XDG_CURRENT_DESKTOP")), "GNOME") {
-		if err := schreibe(filepath.Join(erweiterung(), "metadata.json"), gnomeMeta); err != nil {
+	if wayland && istGNOME() {
+		meta, code, err := gnomeFassung(gnomeVersion())
+		if err != nil {
 			return "", err
 		}
-		if err := schreibe(filepath.Join(erweiterung(), "extension.js"), gnomeCode); err != nil {
+		if err := schreibe(filepath.Join(erweiterung(), "metadata.json"), meta); err != nil {
+			return "", err
+		}
+		if err := schreibe(filepath.Join(erweiterung(), "extension.js"), code); err != nil {
 			return "", err
 		}
 		if err := gnomeSchalten(true); err != nil {
@@ -138,9 +174,10 @@ func einrichten() (string, error) {
 		if _, err := os.Stat(fensterdatei()); err != nil {
 			text = "Fast fertig. Bitte einmal ab- und wieder anmelden, danach laeuft die Automatik von selbst."
 		}
-	} else if wayland {
-		text = "Eingerichtet. Unter Wayland klappt die Erkennung aber nur mit GNOME. Melde dich mit einer X11-Sitzung an, sonst waehle das Programm am Geraet."
+	} else if wayland && !istKDE() && os.Getenv("SWAYSOCK") == "" && os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") == "" {
+		text = "Eingerichtet. Auf dieser Oberflaeche erkennt es das Programm aber nicht von selbst, waehle es dann am Geraet. Alles andere geht."
 	}
+	text += rechteHinweis()
 	return text, starte(ziel)
 }
 
@@ -160,6 +197,36 @@ func entfernen() error {
 		}
 	}
 	return nil
+}
+
+// gnomeVersion liefert die Hauptnummer, z. B. 46. 0 = nicht feststellbar.
+func gnomeVersion() int {
+	aus, _ := exec.Command("gnome-shell", "--version").Output()
+	n := 0
+	fmt.Sscanf(strings.TrimSpace(string(aus)), "GNOME Shell %d", &n)
+	return n
+}
+
+// gnomeFassung passt die Erweiterung an. Bis GNOME 44 wurden sie anders geladen als heute.
+func gnomeFassung(version int) (meta, code string, err error) {
+	meta, code = gnomeMeta, gnomeCode
+	if version == 0 {
+		return
+	}
+	if version < 40 {
+		return "", "", errors.New("GNOME ist zu alt, es geht ab Version 40. Oder melde dich mit einer X11-Sitzung an")
+	}
+	if n := fmt.Sprintf("%q", fmt.Sprint(version)); !strings.Contains(meta, n) {
+		meta = strings.Replace(meta, `"shell-version": [`, `"shell-version": [`+n+", ", 1)
+	}
+	if version < 45 {
+		code = strings.NewReplacer(
+			"import GLib from 'gi://GLib';", "const {GLib} = imports.gi;",
+			"import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';\n", "",
+			"export default class CadDial extends Extension {", "class CadDial {",
+		).Replace(code) + "\n/* exported init */\nfunction init() {\n    return new CadDial();\n}\n"
+	}
+	return
 }
 
 func gnomeSchalten(an bool) error {

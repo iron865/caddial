@@ -87,3 +87,10 @@ func oeffne(url string) error { return exec.Command("/usr/bin/open", url).Run() 
 
 // Fenstertitel sind auf dem Mac nicht lesbar, also gibt es hier nichts zu zaehlen.
 func untaetig() (time.Duration, bool) { return 0, false }
+
+const rechnerArt = "mac"
+
+func tastatur() string {
+	b, _ := exec.Command("/usr/bin/defaults", "read", "com.apple.HIToolbox", "AppleCurrentKeyboardLayoutInputSourceID").Output()
+	return kuerzelMac(string(b))
+}

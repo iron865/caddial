@@ -11,8 +11,22 @@ struct Settings {
   int bild  = 0;    // 0..3 = 0/90/180/270 Grad
   int autom = 1;    // Programm vom PC umschalten lassen
   int hint  = 1;    // Lichtring blinkt, wenn Claude wartet oder fertig ist
+  int rechner = 0;  // 0 = auto (sagt das Hilfsprogramm), 1 = Windows oder Linux, 2 = Mac
+  int tast  = 0;    // Tastatur des Computers: 0 = auto, sonst Nummer aus LAYOUTS
 };
-enum { S_TEMPO, S_DIR, S_HELL, S_BILD, S_AUTO, S_HINT, S_BACK, S_COUNT };
+enum { S_TEMPO, S_DIR, S_HELL, S_BILD, S_AUTO, S_HINT, S_RECH, S_TAST, S_BACK, S_COUNT };
+
+// Eingestellte Sprache der Tastatur am Computer, Kuerzel wie beim Hilfsprogramm
+struct Layout { const char* code; const char* name; };
+static const Layout LAYOUTS[] = {
+  {"de", "Deutsch"}, {"en", "Englisch"}, {"es", "Spanisch"}, {"ch", "Schweiz"}, {"fr", "Franzoes."}, {"it", "Italienisch"},
+  {"pt", "Portugal"}, {"sv", "Schwedisch"}, {"da", "Daenisch"}, {"hu", "Ungarisch"}, {"br", "Brasilien"},
+};
+static constexpr int LAYOUT_COUNT = sizeof(LAYOUTS) / sizeof(LAYOUTS[0]);
+static int layoutByCode(const char* c) {                     // 1.., 0 = unbekannt
+  for (int i = 0; i < LAYOUT_COUNT; i++) if (c[0] == LAYOUTS[i].code[0] && c[1] == LAYOUTS[i].code[1] && !c[2]) return i + 1;
+  return 0;
+}
 
 struct SetRow { const char* name; const char* key; int Settings::*val; int lo, hi; };
 static const SetRow SET_ROWS[S_BACK] = {
@@ -22,6 +36,8 @@ static const SetRow SET_ROWS[S_BACK] = {
   {"Bild",       "bild",  &Settings::bild,  0, 3},
   {"Automatik",  "auto",  &Settings::autom, 0, 1},
   {"Claude blinkt", "hint", &Settings::hint, 0, 1},
+  {"Computer",   "rech",  &Settings::rechner, 0, 2},
+  {"Tastatur",   "tast",  &Settings::tast,  0, LAYOUT_COUNT},
 };
 
 static int setLimit(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -38,6 +54,8 @@ static void setText(const Settings& s, int row, char* out, size_t n) {
     case S_DIR:  snprintf(out, n, "%s", s.dir ? "umgekehrt" : "normal"); break;
     case S_BILD: snprintf(out, n, "%d Grad", s.bild * 90); break;
     case S_AUTO: case S_HINT: snprintf(out, n, "%s", s.*SET_ROWS[row].val ? "an" : "aus"); break;
+    case S_RECH: snprintf(out, n, "%s", s.rechner == 2 ? "Mac" : s.rechner ? "PC" : "auto"); break;
+    case S_TAST: snprintf(out, n, "%s", s.tast ? LAYOUTS[s.tast - 1].name : "auto"); break;
     default:     snprintf(out, n, "%d", s.*SET_ROWS[row].val);
   }
 }
