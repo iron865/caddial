@@ -153,7 +153,26 @@ func liesAntwort(port, zeile string) (string, error) {
 		return "", err
 	}
 	defer s.Close()
-	if _, err = s.Write([]byte(zeile + "\n")); err != nil {
+	return frageOffen(s, zeile)
+}
+
+// sendeAlle schickt mehrere Zeilen, ohne den Anschluss dazwischen zu schliessen.
+func sendeAlle(port string, zeilen []string) error {
+	s, err := serial.Open(port, &serial.Mode{BaudRate: 115200})
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	for _, z := range zeilen {
+		if a, err := frageOffen(s, z); err != nil || a != "OK\n" {
+			return fmt.Errorf("%q: %q %v", z, a, err)
+		}
+	}
+	return nil
+}
+
+func frageOffen(s serial.Port, zeile string) (string, error) {
+	if _, err := s.Write([]byte(zeile + "\n")); err != nil {
 		return "", err
 	}
 	s.SetReadTimeout(100 * time.Millisecond)

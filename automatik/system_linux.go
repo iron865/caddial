@@ -6,8 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
@@ -150,6 +153,7 @@ func entfernen() error {
 		os.Remove(erweiterung())
 	}
 	os.Remove(sperrdatei())
+	entferneProjekte()
 	for _, d := range []string{autostart(), menuepunkt(), symbolpfad(), programmpfad()} {
 		if err := os.Remove(d); err != nil && !os.IsNotExist(err) {
 			return err
@@ -195,4 +199,18 @@ func oeffne(url string) error {
 		go c.Wait()
 	}
 	return err
+}
+
+var ruheRe = regexp.MustCompile(`uint64 (\d+)`)
+
+// untaetig: So lange hat niemand Maus oder Tastatur benutzt (nur GNOME sagt es).
+func untaetig() (time.Duration, bool) {
+	aus, err := exec.Command("gdbus", "call", "--session", "--timeout", "2", "--dest", "org.gnome.Mutter.IdleMonitor",
+		"--object-path", "/org/gnome/Mutter/IdleMonitor/Core", "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime").Output()
+	m := ruheRe.FindSubmatch(aus)
+	if err != nil || m == nil {
+		return 0, false
+	}
+	ms, err := strconv.ParseInt(string(m[1]), 10, 64)
+	return time.Duration(ms) * time.Millisecond, err == nil
 }

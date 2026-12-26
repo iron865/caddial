@@ -43,10 +43,11 @@
 #include "settings.h"
 #include "ui.h"
 #include "claude.h"
+#include "projekte.h"
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.5.0"
+#define VERSION "1.6.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -290,6 +291,12 @@ static bool handleEditor(char* line) {
     Serial.printf("ENDE\n");
     return true;
   }
+  if (!strcmp(f[0], "PROJEKTE") || !strcmp(f[0], "PROJEKT")) {
+    bool ok = f[0][7] ? n == 3 && projekte.beginn(num(1), f[2]) : n == 5 && projekte.zeile(num(1), f[2], f[3], f[4]);
+    if (projekte.offen && projekte.erwartet < 0) redraw = true;
+    Serial.printf(ok ? "OK\n" : "FEHLER\tAngaben ungueltig\n");
+    return true;
+  }
   bool list = !strcmp(f[0], "TASTEN"), set = !strcmp(f[0], "SETZE"), back = !strcmp(f[0], "ZURUECK"), show = !strcmp(f[0], "ZEIGE");
   if (!list && !set && !back && !show) return false;
   int p = n > 1 ? profileByName(f[1]) : -1;
@@ -347,6 +354,7 @@ static bool toggleClaude(Triple& t, uint32_t now) {
   done = now;
   letGo();
   if (before.profile == profile) { mode = before.mode; page = before.page; }
+  projekte.offen = false;
   screen = screen == CLAUDE ? MAIN : CLAUDE;
   showRing();
   redraw = true;
@@ -378,8 +386,11 @@ static void handleSerial() {
       char old = claudeNow(claude, millis());
       if (claudeParse(line, claude, millis())) {
         if (screen == CLAUDE) {
-          if (claude.code != old) used();
-          redraw = true;
+          if (claude.code != old) {
+            used();
+            if (claude.code == 'Q') projekte.offen = false;  // Claude braucht dich
+          }
+          if (!projekte.offen) redraw = true;
         } else if (claude.code != old && cfg.hint) {
           if (claude.code == 'Q') hintStart('Q');
           if (claude.code == 'F' && (claudeWorks(old) || old == 'Q') && claude.sek >= 15) hintStart('F');   // nicht bei jeder kurzen Antwort
@@ -425,7 +436,11 @@ static void handleKnob(uint32_t now) {
     redraw = true;
     return;
   }
-  if (screen == CLAUDE) return;         // dort hat der Ring keine Aufgabe
+  if (screen == CLAUDE) {               // Uebersicht, woran gearbeitet wurde
+    projekte.drehe(s, now);
+    redraw = true;
+    return;
+  }
   const Profile& p = PROFILES[profile];
   const Mode& m = p.mode[mode];
   switch (m.type) {
@@ -493,6 +508,7 @@ static void handleButton(uint32_t now) {
         remember(now);
         if (toggleClaude(three, now)) return;
       }
+      projekte.offen = false;           // Knopf fuehrt aus der Liste zurueck zur Figur
       if (screen == MENU && menuSel == M_OFF) powerOff();
       if (screen == MENU && menuSel == M_SETUP) {
         screen = SETUP;
@@ -519,6 +535,7 @@ static void handleButton(uint32_t now) {
     longDone = true;
     letGo();
     if (screen == SETUP) saveSettings();
+    projekte.offen = false;
     screen = screen == MAIN ? MENU : MAIN;
     setEdit = false;
     menuSel = profile + M_APPS;
@@ -550,6 +567,11 @@ static void handleTouch(uint32_t now) {
       hit = uiHit(x, y);
       if (screen == MAIN && hit >= 0 && !tapBlocked) { pressedKey = hit; redraw = true; }
     }
+    if (screen == CLAUDE && projekte.offen) {                // in der Liste blaettern
+      int v = (ly - y) / 36;
+      if (v) { projekte.drehe(v, now); ly -= v * 36; redraw = true; }
+      return;
+    }
     if (screen != MAIN) return;
     if (hit >= 0) {                     // Ringtaste: verrutscht der Finger, gilt sie nicht
       if (pressedKey >= 0 && uiHit(x, y) != hit) { pressedKey = -1; redraw = true; }
@@ -580,6 +602,7 @@ static void handleTouch(uint32_t now) {
     if (tap && (screen == CLAUDE || (screen == MAIN && hit < 0))) {
       remember(now);
       if (toggleClaude(three, now)) return;
+      if (projekte.offen) { projekte.offen = false; redraw = true; }
     }
     if (pressedKey >= 0) {
       int k = pressedKey;
@@ -656,8 +679,11 @@ void loop() {
     static uint32_t frame = 0, second = 0;
     char c = claudeNow(claude, now);
     if (claudeWorks(c) || c == 'Q') used();                  // bleibt hell, solange etwas passiert
-    if (now / 1000 != second) { second = now / 1000; redraw = true; }     // die Uhr laeuft
-    if (!redraw && now - frame > 70) {                       // nur die Figur neu zeichnen
+    if (projekte.offen && now - projekte.um > 60000) { projekte.offen = false; redraw = true; }
+    if (projekte.offen) {
+      if (now - frame > 70) { frame = now; if (!dimmed) showRing(); }    // der Lichtring zeigt weiter, was Claude macht
+    } else if (now / 1000 != second) { second = now / 1000; redraw = true; }     // die Uhr laeuft
+    if (!redraw && !projekte.offen && now - frame > 70) {                       // nur die Figur neu zeichnen
       frame = now;
       canvas.setClipRect(CL_X, CL_Y, CL_W, CL_H);
       lcd.setClipRect(CL_X, CL_Y, CL_W, CL_H);
@@ -674,6 +700,7 @@ void loop() {
     redraw = false;
     if (screen == MENU)       uiMenu(canvas, menuSel);
     else if (screen == SETUP) uiSetup(canvas, cfg, setSel, setEdit, PROFILES[profile].name);
+    else if (screen == CLAUDE && projekte.offen) uiProjekte(canvas, projekte);
     else if (screen == CLAUDE) uiClaude(canvas, claude, now);
     else                      uiMain(canvas, PROFILES[profile], mode, page, pressedKey);
     canvas.pushSprite(0, 0);

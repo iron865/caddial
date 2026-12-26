@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 const dienst = "io.github.iron865.caddial-auto"
@@ -73,6 +74,7 @@ func entfernen() error {
 	exec.Command("launchctl", "bootout", gui()+"/"+dienst).Run()
 	beendeLaufende()
 	os.Remove(sperrdatei())
+	entferneProjekte()
 	for _, d := range []string{plist(), programmpfad()} {
 		if err := os.Remove(d); err != nil && !os.IsNotExist(err) {
 			return err
@@ -82,3 +84,6 @@ func entfernen() error {
 }
 
 func oeffne(url string) error { return exec.Command("/usr/bin/open", url).Run() }
+
+// Fenstertitel sind auf dem Mac nicht lesbar, also gibt es hier nichts zu zaehlen.
+func untaetig() (time.Duration, bool) { return 0, false }

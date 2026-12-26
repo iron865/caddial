@@ -20,6 +20,8 @@ const runKey = `Software\Microsoft\Windows\CurrentVersion\Run`
 var (
 	user32        = windows.NewLazySystemDLL("user32.dll")
 	getWindowText = user32.NewProc("GetWindowTextW")
+	getLastInput  = user32.NewProc("GetLastInputInfo")
+	getTickCount  = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetTickCount")
 )
 
 func melde(text string, fehler bool) {
@@ -145,10 +147,20 @@ func entfernen() error {
 		return err
 	}
 	os.Remove(sperrdatei())
+	entferneProjekte()
 	os.Remove(programmpfad()) // gelingt nicht, wenn es sich selbst entfernt: dann bleibt nur die Datei liegen
 	return nil
 }
 
 func oeffne(url string) error {
 	return exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+}
+
+func untaetig() (time.Duration, bool) {
+	i := struct{ groesse, um uint32 }{8, 0}
+	if ok, _, _ := getLastInput.Call(uintptr(unsafe.Pointer(&i))); ok == 0 {
+		return 0, false
+	}
+	jetzt, _, _ := getTickCount.Call()
+	return time.Duration(uint32(jetzt)-i.um) * time.Millisecond, true
 }

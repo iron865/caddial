@@ -182,7 +182,8 @@ template <class G> void uiClaude(G& g, const Claude& c, uint32_t now) {
     snprintf(s, sizeof(s), "%u:%02u min  %d %s", (unsigned)(sek / 60), (unsigned)(sek % 60), c.schritte, c.schritte == 1 ? "Schritt" : "Schritte");
     uiText(g, s, CX, 296, 0xE8EDF2, &lgfx::fonts::DejaVu18);
   }
-  uiText(g, "3x tippen = zurueck", CX, 326, 0x6B7785, &lgfx::fonts::DejaVu12);
+  uiText(g, "drehen = Projekte", CX, 321, 0x9AA7B4, &lgfx::fonts::DejaVu12);
+  uiText(g, "3x tippen = zurueck", CX, 339, 0x6B7785, &lgfx::fonts::DejaVu12);
 }
 
 // Farbe einer der 8 Lampen im Lichtring

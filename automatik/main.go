@@ -1,5 +1,5 @@
 // caddial-auto meldet dem CadDial, welches Programm gerade vorne ist und was Claude Code macht.
-// Ohne Angabe: einrichten. Sonst: tasten | run | test | uninstall. "claude" ruft nur Claude Code auf.
+// Ohne Angabe: einrichten. Sonst: tasten | projekte [leeren] | run | test | uninstall. "claude" ruft nur Claude Code auf.
 package main
 
 import (
@@ -13,7 +13,7 @@ import (
 	"go.bug.st/serial"
 )
 
-const version = "1.5.0"
+const version = "1.6.0"
 
 func main() {
 	befehl := "install"
@@ -61,20 +61,32 @@ func main() {
 			melde(err.Error(), true)
 			os.Exit(1)
 		}
+	case "projekte":
+		if err := zeigeProjekte(len(os.Args) > 2 && os.Args[2] == "leeren"); err != nil {
+			melde(err.Error(), true)
+			os.Exit(1)
+		}
 	case "test":
 		testen()
 	default:
-		melde("caddial-auto "+version+"\nBefehle: install, uninstall, tasten, run, test", false)
+		melde("caddial-auto "+version+"\nBefehle: install, uninstall, tasten, projekte, projekte leeren, run, test", false)
 	}
 }
 
 func laufen() {
 	var port, letztes, gemeldet string
-	var kannClaude bool
-	var gemeldetUm time.Time
+	var kannClaude, kannProjekte bool
+	var gemeldetUm, listeUm, geprueftUm time.Time
+	var liste string
+	projekte := ladeProjekte()
 	stumm := map[string]bool{} // Geraete, die kein CadDial sind
 	var naechsteSuche time.Time
 	for ; ; time.Sleep(400 * time.Millisecond) {
+		f, fehler := aktiv()
+		if fehler == nil {
+			projekte.merke(f, time.Now())
+		}
+		projekte.pflege(time.Now())
 		if time.Now().After(naechsteSuche) {
 			naechsteSuche = time.Now().Add(2 * time.Second)
 			da := map[string]bool{}
@@ -95,8 +107,9 @@ func laufen() {
 				}
 				switch antwort, err := sende(p, "?"); {
 				case antwort != "":
-					port, letztes, gemeldet = p, "", ""
-					kannClaude = abFassung(antwort, 1, 4)
+					port, letztes, gemeldet, liste = p, "", "", ""
+					kannClaude, kannProjekte = abFassung(antwort, 1, 4), abFassung(antwort, 1, 6)
+					geprueftUm = time.Time{}
 				case err == nil:
 					stumm[p] = true
 				}
@@ -119,8 +132,18 @@ func laufen() {
 				gemeldet, gemeldetUm = neu, time.Now()
 			}
 		}
-		f, err := aktiv()
-		if err != nil {
+		if kannProjekte && time.Since(geprueftUm) > 10*time.Second {
+			geprueftUm = time.Now()
+			projekte.lies()
+			z := projekte.zeilen(time.Now())
+			// Alle zwei Minuten auf jeden Fall, falls das Geraet neu gestartet ist
+			if neu := strings.Join(z, "\n"); neu != liste || time.Since(listeUm) > 2*time.Minute {
+				if sendeAlle(port, z) == nil {
+					liste, listeUm = neu, time.Now()
+				}
+			}
+		}
+		if fehler != nil {
 			continue
 		}
 		name := erkenne(f)

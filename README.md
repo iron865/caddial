@@ -42,7 +42,7 @@ Mit einem kleinen Hilfsprogramm am Computer wechselt CadDial von selbst zum Prog
 
 Es startet danach bei jeder Anmeldung mit. **Linux mit GNOME (Ubuntu, Zorin, Fedora): nach dem Einrichten einmal ab- und wieder anmelden.**
 
-- Es schickt nur den Programmnamen und den Stand von Claude Code über das USB-Kabel an CadDial, nichts geht ins Internet.
+- Es schickt nur den Programmnamen, den Stand von Claude Code und die Projekt-Liste über das USB-Kabel an CadDial, nichts geht ins Internet.
 - Ein Programm, das CadDial nicht kennt, ändert nichts. Wählst du am Gerät von Hand, gilt das bis zum nächsten Fensterwechsel.
 - Onshape, Tinkercad und die Webversionen im Browser erkennt es unter Windows und Linux, auf dem Mac nicht.
 - Linux: unter Wayland geht es mit GNOME ab Version 45, mit X11 auf jeder Oberfläche.
@@ -63,6 +63,18 @@ Arbeitest du gerade in einem anderen Programm, blinkt nur der Lichtring dreimal:
 - Das Hilfsprogramm trägt sich als „Hook“ in `~/.claude/settings.json` ein. Die alte Datei bleibt als `settings.json.vor-caddial` liegen, beim Entfernen wird der Eintrag wieder gelöscht.
 - Angezeigt werden Dateiname, Suchbegriff oder die kurze Beschreibung des Schritts, nie der ganze Befehl. Alles bleibt auf deinem Computer.
 - Nach einer erteilten Erlaubnis steht „Wartet auf dich“ noch da, bis der Schritt fertig ist. Claude Code meldet die Freigabe nicht.
+
+### Projekt-Übersicht
+
+<img src="docs/img/claude_projekte.png" width="200" align="right" alt="Liste der letzten Projekte">
+
+In der Claude-Anzeige am **Ring drehen**: Es erscheint eine Liste, woran du mit Claude gearbeitet hast. Das neueste Projekt steht vorne, darunter siehst du, wann das zuletzt war und wie lange es ungefähr gedauert hat. Weiterdrehen oder wischen blättert, einmal drücken oder tippen führt zurück.
+
+- **Claude Code** (Terminal, VS Code, Code-Tab): Auch ältere Gespräche sind gleich dabei. Hat ein Projekt einen eigenen Ordner, zählt der Ordner, sonst der Titel des Gesprächs.
+- **Chats und Aufgaben in der Desktop-App oder im Browser:** Sie kommen dazu, sobald das Gespräch eine Minute vorne war. Gezählt wird die Zeit, in der das Fenster vorne ist und jemand am Computer sitzt. Auf dem Mac geht dieser Teil nicht.
+- Die Liste liegt nur auf deinem Computer und enthält Titel, Ordner und Zeiten, nie den Inhalt der Gespräche. Ansehen: `~/.local/bin/caddial-auto projekte`, leeren: `~/.local/bin/caddial-auto projekte leeren`
+
+<br clear="right">
 
 ## Eigene Tasten
 
@@ -93,6 +105,7 @@ Was auf den sechs Feldern am Rand liegt, änderst du auf einer Seite im Browser.
 | In der Mitte wischen | Ansicht drehen, verschieben oder rollen |
 | In die Mitte tippen | nächste Tastenseite |
 | 3-mal schnell in die Mitte tippen oder den Knopf drücken | Claude-Anzeige an und aus |
+| In der Claude-Anzeige den Ring drehen | Projekt-Übersicht |
 | Am Rand tippen | Taste auslösen |
 
 Der **Lichtring** leuchtet in der Farbe vom Logo des Programms, zum Beispiel blau bei SolidCraft oder orange bei Fusion. Im Programm-Menü siehst du die Farbe schon beim Drehen. Welcher Modus gerade an ist, zeigt der farbige Kreis im Display.
