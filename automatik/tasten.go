@@ -24,7 +24,7 @@ import (
 var tastenSeite string
 
 var erlaubt = regexp.MustCompile(`^(\?|PROGRAMME|(TASTEN|SETZE|ZURUECK|ZEIGE)\t[ -~\t]+)$`)
-var antwortEnde = regexp.MustCompile(`(^|\n)(OK|ENDE|FEHLER[^\n]*|CadDial [^\n]*)\n$`)
+var antwortEnde = regexp.MustCompile(`(^|\n)(OK(\t[01])?|ENDE|FEHLER[^\n]*|CadDial [^\n]*)\n$`)
 
 type editor struct {
 	pfad, host string

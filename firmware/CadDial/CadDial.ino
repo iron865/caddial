@@ -44,10 +44,11 @@
 #include "ui.h"
 #include "claude.h"
 #include "projekte.h"
+#include "pc.h"
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.6.0"
+#define VERSION "1.7.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -117,7 +118,7 @@ static Drag<UsbHid> drag(hid);
 static int mode = 0, page = 0, profile = 0, menuSel = 0, pressedKey = -1;
 static uint8_t wheelMod = 0;            // beim Rollen gehaltene Zusatztasten
 static uint32_t wheelTime = 0;
-static enum { MAIN, MENU, SETUP, CLAUDE } screen = MAIN;
+static enum Screen { MAIN, MENU, SETUP, CLAUDE, PC } screen = MAIN;
 static Claude claude;                   // letzte Meldung von Claude Code
 static Settings cfg;
 static int setSel = 0, pending = -1;    // pending: vom PC gemeldetes Programm
@@ -178,6 +179,7 @@ static void showRing() {
   int p = screen == MAIN ? profile : screen == MENU ? menuSel - M_APPS : -1;
   for (int i = 0; i < P_LED_N; i++)
     ring.setPixelColor(i, screen == CLAUDE ? claudeRing(claudeNow(claude, millis()), i, millis())
+                        : screen == PC     ? pcRing(pcStand, millis())
                                            : p >= 0 ? profileRing(PROFILES[p], i) : 0x303030);
   ring.show();
 }
@@ -291,6 +293,22 @@ static bool handleEditor(char* line) {
     Serial.printf("ENDE\n");
     return true;
   }
+  if (!strcmp(f[0], "PC?") || !strcmp(f[0], "PC")) {         // Antwort: OK und ob die Anzeige zu sehen ist
+    if (!f[0][2]) {
+      int v[3];
+      for (int i = 0; i < 3; i++) v[i] = i + 1 < n && !strcmp(f[i + 1], "-1") ? -1 : num(i + 1) < 0 ? 999 : num(i + 1);
+      const char* t[3] = {f[5], f[6], f[7]};
+      uint32_t old = pcRing(pcStand, millis());
+      if (n != 8 || !pcStand.setze(v, f[4], t, millis())) { Serial.printf("FEHLER\tAngaben ungueltig\n"); return true; }
+      if (screen == PC) {
+        used();                         // bleibt hell, solange der PC laeuft
+        redraw = true;
+        if (pcRing(pcStand, millis()) != old) showRing();
+      }
+    }
+    Serial.printf("OK\t%d\n", screen == PC);
+    return true;
+  }
   if (!strcmp(f[0], "PROJEKTE") || !strcmp(f[0], "PROJEKT")) {
     bool ok = f[0][7] ? n == 3 && projekte.beginn(num(1), f[2]) : n == 5 && projekte.zeile(num(1), f[2], f[3], f[4]);
     if (projekte.offen && projekte.erwartet < 0) redraw = true;
@@ -339,26 +357,45 @@ static bool handleEditor(char* line) {
   return true;
 }
 
-// ---------- Dreimal tippen oder druecken: Claude-Anzeige an und aus ----------
+// ---------- Mehrmals schnell tippen oder druecken ----------
+// 3-mal: Claude-Anzeige an und aus. 5-mal: PC-Anzeige an und aus.
 // Die ersten beiden Male wirken noch wie sonst (naechste Seite, naechster Modus).
 // Darum wird der Stand von vorher gemerkt und beim dritten Mal zurueckgeholt.
-static struct { int profile, mode, page; uint32_t last; } before;
-static void remember(uint32_t now) {
-  if (now - before.last > 600) before = {profile, mode, page, now};
-  before.last = now;
-}
-static bool toggleClaude(Triple& t, uint32_t now) {
-  static uint32_t done = 0;
-  if (!t.hit(now)) return false;
-  if (now - done < 700) return true;    // Finger und Knopf haben beide gezaehlt
-  done = now;
+static struct { int profile, mode, page, screen; uint32_t last; } before;
+static Burst byKnob, byFinger;          // Knopf und Finger zaehlen getrennt
+static uint32_t threeAt = 0;            // dreimal erkannt: kurz warten, ob noch zwei folgen
+static uint32_t pcSince = 0;            // PC-Anzeige offen seit
+
+static void showScreen(int want) {
   letGo();
-  if (before.profile == profile) { mode = before.mode; page = before.page; }
   projekte.offen = false;
-  screen = screen == CLAUDE ? MAIN : CLAUDE;
+  if (want == PC && screen != PC) pcSince = millis();
+  screen = (Screen)want;
   showRing();
   redraw = true;
+}
+// true = dieses Tippen gehoert zu einer Folge und soll sonst nichts bewirken
+static bool burst(Burst& b, uint32_t now) {
+  static uint32_t done = 0;
+  if (now - before.last > Burst::GAP) before = {profile, mode, page, screen, now};
+  before.last = now;
+  int n = b.hit(now);
+  if (done && now - done < 500) return true;                 // Finger und Knopf haben beide gezaehlt
+  if (n < 3) return false;
+  letGo();
+  if (before.profile == profile) { mode = before.mode; page = before.page; }
+  redraw = true;
+  if (n < 5) { threeAt = now ? now : 1; return true; }
+  threeAt = 0;
+  byKnob.n = byFinger.n = 0;
+  done = now ? now : 1;
+  showScreen(before.screen == PC ? MAIN : PC);
   return true;
+}
+static void burstTick(uint32_t now) {
+  if (!threeAt || now - threeAt < 350) return;
+  threeAt = 0;
+  showScreen(before.screen == CLAUDE ? MAIN : CLAUDE);
 }
 
 #ifdef TEST_AUS
@@ -398,7 +435,9 @@ static void handleSerial() {
       }
     }
 #ifdef TEST_AUS
-    if (!strcmp(line, "3X")) { static Triple t; for (int i = 0; i < 3; i++) { remember(millis()); toggleClaude(t, millis()); } Serial.printf("CadDial Anzeige %d Modus %d Seite %d\n", screen, mode, page); }
+    if (!strcmp(line, "3X")) { static Burst t; for (int i = 0; i < 3; i++) burst(t, millis()); Serial.printf("CadDial Anzeige %d Modus %d Seite %d\n", screen, mode, page); }
+    if (!strcmp(line, "5X")) { for (int i = 0; i < 5; i++) burst(byKnob, millis()); Serial.printf("CadDial Anzeige %d\n", screen); }
+    if (!strcmp(line, "RAM")) Serial.printf("CadDial frei %u kleinster %u\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
     if (!strcmp(line, "AUS")) powerOff();
     if (!strcmp(line, "ZEIT")) { Serial.printf("CadDial laengster Durchlauf %u us\n", (unsigned)slowest); slowest = 0; }
     if (!strcmp(line, "WACH")) Serial.printf("CadDial wach %d\n", prefs.getInt("wach", -1));
@@ -436,6 +475,7 @@ static void handleKnob(uint32_t now) {
     redraw = true;
     return;
   }
+  if (screen == PC) return;             // hier hat der Ring keine Aufgabe
   if (screen == CLAUDE) {               // Uebersicht, woran gearbeitet wurde
     projekte.drehe(s, now);
     redraw = true;
@@ -490,7 +530,6 @@ static void powerOff() {
 }
 
 static void handleButton(uint32_t now) {
-  static Triple three;
   static bool down = false, longDone = false;
   static uint32_t t = 0;
   bool k = digitalRead(P_KEY) == LOW;
@@ -504,10 +543,7 @@ static void handleButton(uint32_t now) {
       if (pressedKey >= 0) { pressedKey = -1; redraw = true; }
     } else if (!longDone) {
       letGo();
-      if (screen == MAIN || screen == CLAUDE) {
-        remember(now);
-        if (toggleClaude(three, now)) return;
-      }
+      if (screen != MENU && screen != SETUP && burst(byKnob, now)) return;
       projekte.offen = false;           // Knopf fuehrt aus der Liste zurueck zur Figur
       if (screen == MENU && menuSel == M_OFF) powerOff();
       if (screen == MENU && menuSel == M_SETUP) {
@@ -536,6 +572,7 @@ static void handleButton(uint32_t now) {
     letGo();
     if (screen == SETUP) saveSettings();
     projekte.offen = false;
+    threeAt = 0;
     screen = screen == MAIN ? MENU : MAIN;
     setEdit = false;
     menuSel = profile + M_APPS;
@@ -548,7 +585,6 @@ static void handleTouch(uint32_t now) {
   static bool swiping = false;
   static int sx, sy, lx, ly, hit, rest_x, rest_y, ex, ey, misses = 0;
   static uint32_t lastSeen = 0, lastPoll = 0, since = 0;
-  static Triple three;
   if (now - lastPoll < 8) return;
   lastPoll = now;
 
@@ -599,9 +635,8 @@ static void handleTouch(uint32_t now) {
     if (tapBlocked) return;
     // Beim schnellen Tippen verrutscht der Finger leicht, das zaehlt trotzdem
     bool tap = lastSeen - since < 350 && abs(ex - sx) + abs(ey - sy) < 24;
-    if (tap && (screen == CLAUDE || (screen == MAIN && hit < 0))) {
-      remember(now);
-      if (toggleClaude(three, now)) return;
+    if (tap && (screen == CLAUDE || screen == PC || (screen == MAIN && hit < 0))) {
+      if (burst(byFinger, now)) return;
       if (projekte.offen) { projekte.offen = false; redraw = true; }
     }
     if (pressedKey >= 0) {
@@ -671,6 +706,7 @@ void loop() {
   handleKnob(now);
   handleTouch(now);
   handleSerial();
+  burstTick(millis());
   hintTick(millis());
   drag.tick(millis());
   if (wheelMod && millis() - wheelTime > 250) wheelRelease();
@@ -696,12 +732,19 @@ void loop() {
     }
   }
 
+  if (screen == PC) {                   // bleiben die Werte aus, muss das zu sehen sein
+    static int shown = -1;
+    int s = pcStand.frisch(now) ? 2 : now - pcSince < 4000;
+    if (s != shown) { shown = s; redraw = true; if (!dimmed) showRing(); }
+  }
+
   if (redraw && !drag.active()) {       // waehrend einer Bewegung nicht zeichnen
     redraw = false;
     if (screen == MENU)       uiMenu(canvas, menuSel);
     else if (screen == SETUP) uiSetup(canvas, cfg, setSel, setEdit, PROFILES[profile].name);
     else if (screen == CLAUDE && projekte.offen) uiProjekte(canvas, projekte);
     else if (screen == CLAUDE) uiClaude(canvas, claude, now);
+    else if (screen == PC)    uiPc(canvas, pcStand, now, pcSince);
     else                      uiMain(canvas, PROFILES[profile], mode, page, pressedKey);
     canvas.pushSprite(0, 0);
   }

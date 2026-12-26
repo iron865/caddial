@@ -34,15 +34,14 @@ static char claudeNow(const Claude& c, uint32_t now) {
   return (claudeWorks(c.code) || c.code == 'Q') && now - c.at > 60000 ? 'X' : c.code;
 }
 
-// Dreimal kurz hintereinander
-struct Triple {
+// Zaehlt, wie oft kurz hintereinander getippt oder gedrueckt wurde
+struct Burst {
+  static constexpr uint32_t GAP = 600;  // laengste Pause dazwischen in ms
   int n = 0; uint32_t last = 0;
-  bool hit(uint32_t now) {
-    n = n && now - last < 600 ? n + 1 : 1;
+  int hit(uint32_t now) {
+    n = n && now - last < GAP ? n + 1 : 1;
     last = now;
-    if (n < 3) return false;
-    n = 0;
-    return true;
+    return n;
   }
 };
 

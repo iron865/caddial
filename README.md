@@ -42,7 +42,7 @@ Mit einem kleinen Hilfsprogramm am Computer wechselt CadDial von selbst zum Prog
 
 Es startet danach bei jeder Anmeldung mit. **Linux mit GNOME (Ubuntu, Zorin, Fedora): nach dem Einrichten einmal ab- und wieder anmelden.**
 
-- Es schickt nur den Programmnamen, den Stand von Claude Code und die Projekt-Liste über das USB-Kabel an CadDial, nichts geht ins Internet.
+- Es schickt nur den Programmnamen, den Stand von Claude Code, die Projekt-Liste und die Auslastung des PCs über das USB-Kabel an CadDial, nichts geht ins Internet.
 - Ein Programm, das CadDial nicht kennt, ändert nichts. Wählst du am Gerät von Hand, gilt das bis zum nächsten Fensterwechsel.
 - Onshape, Tinkercad und die Webversionen im Browser erkennt es unter Windows und Linux, auf dem Mac nicht.
 - Linux: unter Wayland geht es mit GNOME ab Version 45, mit X11 auf jeder Oberfläche.
@@ -76,6 +76,24 @@ In der Claude-Anzeige am **Ring drehen**: Es erscheint eine Liste, woran du mit 
 
 <br clear="right">
 
+## PC-Anzeige
+
+<img src="docs/img/pc.png" width="200" align="right" alt="Auslastung von CPU, Grafikkarte und Arbeitsspeicher">
+
+**Fünfmal** schnell in die Mitte tippen (oder fünfmal den Knopf drücken): Drei Bögen zeigen, wie viel CPU, Grafikkarte und Arbeitsspeicher gerade zu tun haben, dazu Temperatur und belegter Speicher. Noch einmal fünfmal, und du bist zurück.
+
+Der Lichtring zeigt den Zustand: **grün** ist ruhig, **gelb** heißt viel zu tun oder ab 80 Grad, **rot** am Anschlag oder ab 90 Grad.
+
+| System | Was zu sehen ist |
+|---|---|
+| Linux | alles bei AMD-Karten (Treiber amdgpu) und NVIDIA-Karten (mit `nvidia-smi`), bei Intel-Grafik nur CPU und RAM |
+| Windows | CPU und RAM, die Grafikkarte nur bei NVIDIA, keine CPU-Temperatur |
+| Mac | CPU, GPU und RAM, keine Temperaturen |
+
+Auch dafür muss das Hilfsprogramm laufen. Am echten Gerät ausprobiert ist es bisher nur unter Linux mit AMD-Karte.
+
+<br clear="right">
+
 ## Eigene Tasten
 
 Was auf den sechs Feldern am Rand liegt, änderst du auf einer Seite im Browser. Programmieren musst du dafür nicht.
@@ -106,6 +124,7 @@ Was auf den sechs Feldern am Rand liegt, änderst du auf einer Seite im Browser.
 | In die Mitte tippen | nächste Tastenseite |
 | 3-mal schnell in die Mitte tippen oder den Knopf drücken | Claude-Anzeige an und aus |
 | In der Claude-Anzeige den Ring drehen | Projekt-Übersicht |
+| 5-mal schnell in die Mitte tippen oder den Knopf drücken | PC-Anzeige an und aus |
 | Am Rand tippen | Taste auslösen |
 
 Der **Lichtring** leuchtet in der Farbe vom Logo des Programms, zum Beispiel blau bei SolidCraft oder orange bei Fusion. Im Programm-Menü siehst du die Farbe schon beim Drehen. Welcher Modus gerade an ist, zeigt der farbige Kreis im Display.

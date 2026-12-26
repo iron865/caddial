@@ -1,5 +1,5 @@
 // caddial-auto meldet dem CadDial, welches Programm gerade vorne ist und was Claude Code macht.
-// Ohne Angabe: einrichten. Sonst: tasten | projekte [leeren] | run | test | uninstall. "claude" ruft nur Claude Code auf.
+// Ohne Angabe: einrichten. Sonst: tasten | projekte [leeren] | pc | run | test | uninstall. "claude" ruft nur Claude Code auf.
 package main
 
 import (
@@ -7,13 +7,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
 	"go.bug.st/serial"
 )
 
-const version = "1.6.0"
+const version = "1.7.0"
 
 func main() {
 	befehl := "install"
@@ -66,17 +67,21 @@ func main() {
 			melde(err.Error(), true)
 			os.Exit(1)
 		}
+	case "pc":
+		messe()
+		time.Sleep(time.Second)
+		melde(messe().zeile(), false)
 	case "test":
 		testen()
 	default:
-		melde("caddial-auto "+version+"\nBefehle: install, uninstall, tasten, projekte, projekte leeren, run, test", false)
+		melde("caddial-auto "+version+"\nBefehle: install, uninstall, tasten, projekte, projekte leeren, pc, run, test", false)
 	}
 }
 
 func laufen() {
 	var port, letztes, gemeldet string
-	var kannClaude, kannProjekte bool
-	var gemeldetUm, listeUm, geprueftUm time.Time
+	var kannClaude, kannProjekte, kannPC, pcOffen bool
+	var gemeldetUm, listeUm, geprueftUm, pcUm time.Time
 	var liste string
 	projekte := ladeProjekte()
 	stumm := map[string]bool{} // Geraete, die kein CadDial sind
@@ -109,6 +114,7 @@ func laufen() {
 				case antwort != "":
 					port, letztes, gemeldet, liste = p, "", "", ""
 					kannClaude, kannProjekte = abFassung(antwort, 1, 4), abFassung(antwort, 1, 6)
+					kannPC, pcOffen = abFassung(antwort, 1, 7), false
 					geprueftUm = time.Time{}
 				case err == nil:
 					stumm[p] = true
@@ -130,6 +136,25 @@ func laufen() {
 					continue
 				}
 				gemeldet, gemeldetUm = neu, time.Now()
+			}
+		}
+		// Ist die PC-Anzeige offen, bekommt sie jede Sekunde neue Werte. Sonst nur nachfragen.
+		if kannPC && (pcOffen && time.Since(pcUm) > 900*time.Millisecond || time.Since(pcUm) > 1500*time.Millisecond) {
+			pcUm = time.Now()
+			zeile := "PC?"
+			if pcOffen {
+				zeile = messe().zeile()
+			} else if runtime.GOOS != "darwin" {
+				cpuProzent() // damit beim Oeffnen gleich ein Vergleichswert da ist
+			}
+			antwort, err := liesAntwort(port, zeile)
+			if err != nil {
+				port = ""
+				continue
+			}
+			vorher := pcOffen
+			if pcOffen = antwort == "OK\t1\n"; pcOffen && !vorher {
+				pcUm = time.Time{} // gerade geoeffnet: beim naechsten Durchlauf gleich senden
 			}
 		}
 		if kannProjekte && time.Since(geprueftUm) > 10*time.Second {
