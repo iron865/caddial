@@ -15,8 +15,8 @@ func TestChatTitel(t *testing.T) {
 		{"claude.exe", "Tasse zeichnen - Claude", "Tasse zeichnen"},
 		{"com.anthropic.Claude", "Claude", ""},
 		{"com.anthropic.Claude", "Neuer Chat — Claude", ""},
-		{"brave-browser", "Roboterarm - Claude - Brave", "Roboterarm"},
-		{"firefox", "(2) Roboterarm - Claude — Mozilla Firefox", "Roboterarm"},
+		{"brave-browser", "Vogelhaus - Claude - Brave", "Vogelhaus"},
+		{"firefox", "(2) Vogelhaus - Claude — Mozilla Firefox", "Vogelhaus"},
 		{"brave-browser", "Vergleich - Claude gegen andere - Claude - Brave", "Vergleich - Claude gegen andere"},
 		{"brave-browser", "Die Faust mit HotMirjam - Brave", ""},
 		{"brave-browser", "Claude Monet - Wikipedia - Brave", ""},
@@ -29,12 +29,12 @@ func TestChatTitel(t *testing.T) {
 }
 
 func TestProjektName(t *testing.T) {
-	h := filepath.FromSlash("/home/rob")
+	h := filepath.FromSlash("/home/nutzer")
 	for _, f := range []struct{ ordner, soll string }{
-		{"/home/rob", "Titel"}, {"/home/rob/Schreibtisch", "Titel"}, {"/home/rob/Downloads", "Titel"}, {"", "Titel"}, {"/", "Titel"},
-		{"/home/rob/.config/Claude/scratch-workspaces/a/b/scratch-1", "Titel"}, {"/home/rob/.cache/x", "Titel"}, {os.TempDir() + "/x", "Titel"},
-		{"/home/rob/caddial", "caddial"}, {"/home/rob/Schreibtisch/Haus", "Haus"}, {"/mnt/daten/Tasse/", "Tasse"}, {"/home/robert/Tisch", "Tisch"},
-		{"/home/rob/caddial/.claude/worktrees/neu-1", "caddial"},
+		{"/home/nutzer", "Titel"}, {"/home/nutzer/Schreibtisch", "Titel"}, {"/home/nutzer/Downloads", "Titel"}, {"", "Titel"}, {"/", "Titel"},
+		{"/home/nutzer/.config/Claude/scratch-workspaces/a/b/scratch-1", "Titel"}, {"/home/nutzer/.cache/x", "Titel"}, {os.TempDir() + "/x", "Titel"},
+		{"/home/nutzer/caddial", "caddial"}, {"/home/nutzer/Schreibtisch/Haus", "Haus"}, {"/mnt/daten/Tasse/", "Tasse"}, {"/home/nutzerin/Tisch", "Tisch"},
+		{"/home/nutzer/caddial/.claude/worktrees/neu-1", "caddial"},
 	} {
 		if ist := projektName(filepath.FromSlash(f.ordner), "Titel", h); ist != f.soll {
 			t.Errorf("%q: %q statt %q", f.ordner, ist, f.soll)
@@ -44,7 +44,7 @@ func TestProjektName(t *testing.T) {
 
 func neuesP(t *testing.T) *projekte {
 	d := t.TempDir()
-	p := &projekte{datei: filepath.Join(d, "caddial", "projekte.json"), quelle: filepath.Join(d, "projects"), heim: "/home/rob"}
+	p := &projekte{datei: filepath.Join(d, "caddial", "projekte.json"), quelle: filepath.Join(d, "projects"), heim: "/home/nutzer"}
 	p.pruefe()
 	return p
 }
@@ -72,24 +72,24 @@ func TestMitschriften(t *testing.T) {
 		}
 	}
 	soll("PROJEKTE;0;")
-	z("a", "user", "/home/rob", 60*time.Minute)
-	z("a", "assistant", "/home/rob", 55*time.Minute)
+	z("a", "user", "/home/nutzer", 60*time.Minute)
+	z("a", "assistant", "/home/nutzer", 55*time.Minute)
 	soll("PROJEKTE;0;") // noch ohne Titel
 	titel("a", "ai-title", "aiTitle", "Müll trennen")
 	soll("PROJEKTE;1;5 Min", "PROJEKT;0;Muell trennen;heute 14:05;5 Min")
-	z("a", "user", "/home/rob/anders", 20*time.Minute) // Pause zaehlt nicht, Ordner bleibt
-	z("a", "assistant", "/home/rob", 18*time.Minute)
+	z("a", "user", "/home/nutzer/anders", 20*time.Minute) // Pause zaehlt nicht, Ordner bleibt
+	z("a", "assistant", "/home/nutzer", 18*time.Minute)
 	titel("a", "custom-title", "customTitle", "Mein Titel")
 	titel("a", "ai-title", "aiTitle", "Automatisch")
 	soll("PROJEKTE;1;7 Min", "PROJEKT;0;Mein Titel;heute 14:42;7 Min")
 	// Zwei Gespraeche im selben Ordner sind ein Projekt
-	z("b", "user", "/home/rob/caddial", 25*time.Hour)
-	z("b", "assistant", "/home/rob/caddial", 24*time.Hour+51*time.Minute)
-	z("c", "user", "/home/rob/caddial", 50*time.Hour)
-	z("c", "assistant", "/home/rob/caddial", 50*time.Hour-9*time.Minute)
-	z("d", "user", "/home/rob/caddial2", 40*24*time.Hour)
-	z("d", "assistant", "/home/rob/caddial2", 40*24*time.Hour-9*time.Minute)
-	z("e", "user", "/home/rob/kurz", 24*time.Hour) // nur eine kurze Frage
+	z("b", "user", "/home/nutzer/caddial", 25*time.Hour)
+	z("b", "assistant", "/home/nutzer/caddial", 24*time.Hour+51*time.Minute)
+	z("c", "user", "/home/nutzer/caddial", 50*time.Hour)
+	z("c", "assistant", "/home/nutzer/caddial", 50*time.Hour-9*time.Minute)
+	z("d", "user", "/home/nutzer/caddial2", 40*24*time.Hour)
+	z("d", "assistant", "/home/nutzer/caddial2", 40*24*time.Hour-9*time.Minute)
+	z("e", "user", "/home/nutzer/kurz", 24*time.Hour) // nur eine kurze Frage
 	soll("PROJEKTE;3;7 Min", "PROJEKT;0;Mein Titel;heute 14:42;7 Min", "PROJEKT;1;caddial;gestern 14:09;18 Min", "PROJEKT;2;caddial2;am 16. Nov;9 Min")
 	// Halbe letzte Zeile: erst spaeter lesen
 	f, _ := os.OpenFile(datei("a"), os.O_APPEND|os.O_WRONLY, 0o600)
@@ -135,8 +135,8 @@ func TestMitschriften(t *testing.T) {
 	p.leereAufWunsch(jetzt)
 	soll("PROJEKTE;0;")
 	jetzt = jetzt.Add(time.Hour)
-	z("f", "user", "/home/rob/caddial", 9*time.Minute)
-	z("f", "assistant", "/home/rob/caddial", 5*time.Minute)
+	z("f", "user", "/home/nutzer/caddial", 9*time.Minute)
+	z("f", "assistant", "/home/nutzer/caddial", 5*time.Minute)
 	soll("PROJEKTE;1;4 Min", "PROJEKT;0;caddial;heute 15:55;4 Min")
 }
 

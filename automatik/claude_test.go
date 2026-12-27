@@ -20,7 +20,7 @@ func TestClaudeStand(t *testing.T) {
 			rest = "," + rest
 		}
 		m, _ := json.Marshal(mit)
-		claudeEreignis(strings.NewReader(fmt.Sprintf(`{"session_id":%q,"transcript_path":%s,"cwd":"/home/rob/Projekt","hook_event_name":%q%s}`, sitzung, m, ereignis, rest)), d, t0.Add(time.Duration(sek)*time.Second))
+		claudeEreignis(strings.NewReader(fmt.Sprintf(`{"session_id":%q,"transcript_path":%s,"cwd":"/home/nutzer/Projekt","hook_event_name":%q%s}`, sitzung, m, ereignis, rest)), d, t0.Add(time.Duration(sek)*time.Second))
 	}
 	soll := func(sek int, s string) {
 		t.Helper()
@@ -83,14 +83,14 @@ func TestSchlicht(t *testing.T) {
 
 func TestHooks(t *testing.T) {
 	alt := `{"model":"opus","permissions":{"allow":["Bash(a && b > c)"]},"hooks":{"Stop":[{"hooks":[{"type":"command","command":"meins.sh"}]}],"SessionStart":[{"hooks":[{"type":"command","command":"x"}]}]}}`
-	eins, err := aendereHooks([]byte(alt), "/home/rob/Mein Ordner/caddial-auto")
+	eins, err := aendereHooks([]byte(alt), "/home/nutzer/Mein Ordner/caddial-auto")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(eins), "a && b > c") || !strings.Contains(string(eins), "meins.sh") {
 		t.Error("fremde Eintraege veraendert:", string(eins))
 	}
-	zwei, _ := aendereHooks(eins, "/home/rob/Mein Ordner/caddial-auto")
+	zwei, _ := aendereHooks(eins, "/home/nutzer/Mein Ordner/caddial-auto")
 	if string(eins) != string(zwei) {
 		t.Error("zweites Einrichten aendert etwas")
 	}
