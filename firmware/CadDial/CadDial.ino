@@ -101,6 +101,9 @@ struct UsbHid {
     if (m & C) keyboard.release(KEY_LEFT_CTRL);
   }
   void tap(uint8_t m, uint8_t k) {
+#ifdef TEST_AUS
+    Serial.printf("CadDial Taste %d %d\n", m, k); return;
+#endif
     bool cmd = mac && (m & C);          // am Mac heisst es Cmd + Z statt Strg + Z
     if (cmd) { m &= ~C; keyboard.press(KEY_LEFT_GUI); }
     if (m) modDown(m);
@@ -167,7 +170,7 @@ static bool touchRead(int& x, int& y) {
   if (simAt) {
     uint32_t t = millis() - simAt;
     if (t > 200) return false;
-    x = simX + (int)(simDx * t / 200); y = simY;
+    x = simX + simDx * (int)t / 200; y = simY;
     return true;
   }
 #endif
@@ -524,8 +527,10 @@ static void handleSerial() {
     if (!strcmp(line, "5X")) { for (int i = 0; i < 5; i++) burst(byKnob, millis()); Serial.printf("CadDial Anzeige %d\n", screen); }
     if (!strcmp(line, "RAM")) Serial.printf("CadDial frei %u kleinster %u\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
     if (sscanf(line, "TIPP %d %d %d", &simX, &simY, &simDx) == 3) simAt = millis();
-    if (!strcmp(line, "STAND")) { Serial.printf("CadDial Anzeige %d Modus %d Seite %d Maus %u Klicks %u\n", screen, mode, page, (unsigned)hid.moved, (unsigned)hid.clicks); simAt = 0; }
+    if (!strcmp(line, "STAND")) { Serial.printf("CadDial Anzeige %d Modus %d Seite %d Maus %u Klicks %u Wischen %d offen %d vorne %d Pause %d\n", screen, mode, page, (unsigned)hid.moved, (unsigned)hid.clicks, cfg.wisch, offen, front, paused()); simAt = 0; }
     if (!strcmp(line, "OFFEN")) offen = true;
+    if (!strcmp(line, "WISCH0")) cfg.wisch = 0;     // nicht gespeichert
+    if (!strcmp(line, "WISCH1")) cfg.wisch = 1;
     if (!strcmp(line, "KNOPF")) { mode = (mode + 1) % MODE_COUNT; redraw = true; }
     if (!strcmp(line, "AUS")) powerOff();
     if (!strcmp(line, "ZEIT")) { Serial.printf("CadDial laengster Durchlauf %u us\n", (unsigned)slowest); slowest = 0; }
