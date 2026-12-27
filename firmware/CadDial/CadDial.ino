@@ -7,7 +7,8 @@
      Drehring          Funktion des Modus (Zoom, Drehen, Bild, Seite ...)
      Knopf kurz        naechster Modus
      Knopf lang        Programm, Einstellungen, Ausschalten (drehen, druecken)
-     Wischen (Mitte)   Ansicht drehen, schieben oder rollen
+     Mitte antippen    oben naechster Modus, unten naechste Tastenseite
+     Wischen (Mitte)   Ansicht bewegen, nur wenn in den Einstellungen an
      Tippen (Mitte)    naechste Tastenseite
      Tippen (Rand)     Taste ausloesen
      3x tippen (Mitte) Claude-Anzeige an und aus, geht auch mit dem Knopf
@@ -48,7 +49,7 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.10.0"
+#define VERSION "1.11.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -110,7 +111,8 @@ struct UsbHid {
   }
   void btnDown(uint8_t b) { mouse.press(b); }
   void btnUp(uint8_t b)   { mouse.release(b); }
-  void move(int x, int y) { mouse.move(x, y, 0); }
+  uint32_t moved = 0;                   // nur zum Pruefen
+  void move(int x, int y) { moved += abs(x) + abs(y); mouse.move(x, y, 0); }
   void wait(int ms)       { delay(ms); }
 } hid;
 
@@ -148,7 +150,19 @@ static int encSteps() {                 // ganze Rasten seit dem letzten Aufruf
 }
 
 // ---------- Touch (CST816T) ----------
+#ifdef TEST_AUS
+static int simX, simY, simDx;           // nachgemachter Finger: TIPP x y dx
+static uint32_t simAt = 0;
+#endif
 static bool touchRead(int& x, int& y) {
+#ifdef TEST_AUS
+  if (simAt) {
+    uint32_t t = millis() - simAt;
+    if (t > 200) return false;
+    x = simX + (int)(simDx * t / 200); y = simY;
+    return true;
+  }
+#endif
   Wire.beginTransmission(0x15);
   Wire.write(0x02);
   if (Wire.endTransmission() != 0) return false;
@@ -252,6 +266,7 @@ static const char* setupFoot() {
   static char s[32];
   if (setSel == S_TEMPO)                      snprintf(s, sizeof(s), "nur %s", PROFILES[profile].name);
   else if (setSel >= S_ZOOM && setSel <= S_SCHIEB) return "Empfindlichkeit";
+  else if (setSel == S_WISCH) return "bewegt die Ansicht";
   else if (setSel == S_RECH && !cfg.rechner)  snprintf(s, sizeof(s), "jetzt %s", hid.mac ? "Mac" : "PC");
   else if (setSel == S_TAST && !cfg.tast)     snprintf(s, sizeof(s), "jetzt %s", LAYOUTS[layoutNow() - 1].name);
   else return "Knopf = OK";
@@ -494,6 +509,8 @@ static void handleSerial() {
     if (!strcmp(line, "3X")) { static Burst t; for (int i = 0; i < 3; i++) burst(t, millis()); Serial.printf("CadDial Anzeige %d Modus %d Seite %d\n", screen, mode, page); }
     if (!strcmp(line, "5X")) { for (int i = 0; i < 5; i++) burst(byKnob, millis()); Serial.printf("CadDial Anzeige %d\n", screen); }
     if (!strcmp(line, "RAM")) Serial.printf("CadDial frei %u kleinster %u\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
+    if (sscanf(line, "TIPP %d %d %d", &simX, &simY, &simDx) == 3) simAt = millis();
+    if (!strcmp(line, "STAND")) { Serial.printf("CadDial Anzeige %d Modus %d Seite %d Maus %u Wischen %d\n", screen, mode, page, (unsigned)hid.moved, cfg.wisch); simAt = 0; }
     if (!strcmp(line, "AUS")) powerOff();
     if (!strcmp(line, "ZEIT")) { Serial.printf("CadDial laengster Durchlauf %u us\n", (unsigned)slowest); slowest = 0; }
     if (!strcmp(line, "WACH")) Serial.printf("CadDial wach %d\n", prefs.getInt("wach", -1));
@@ -679,7 +696,7 @@ static void handleTouch(uint32_t now) {
       if (pressedKey >= 0 && uiHit(x, y) != hit) { pressedKey = -1; redraw = true; }
       return;
     }
-    if (!swiping && abs(x - sx) + abs(y - sy) > 6) swiping = true;
+    if (cfg.wisch && !swiping && abs(x - sx) + abs(y - sy) > 6) swiping = true;
     if (swiping && !paused()) {
       const Mode& m = PROFILES[profile].mode[mode];
       if (m.scroll) {                   // ein Radschritt je SCROLL_PX, Rest bleibt stehen
@@ -710,8 +727,10 @@ static void handleTouch(uint32_t now) {
       pressedKey = -1;
       redraw = true;
       if (screen == MAIN) sendAction(keyAt(profile, page, k));
-    } else if (screen == MAIN && hit < 0 && !swiping && PROFILES[profile].pages > 1) {
-      page = (page + 1) % PROFILES[profile].pages;      // Tippen in die Mitte
+    } else if (screen == MAIN && hit < 0 && !swiping && abs(ex - sx) + abs(ey - sy) < 40) {   // Tippen in die Mitte
+      letGo();
+      if (uiHitMode(sy)) mode = (mode + 1) % 3;
+      else page = (page + 1) % PROFILES[profile].pages;
       redraw = true;
     }
   }

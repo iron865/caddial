@@ -102,7 +102,9 @@ template <class G> void uiOff(G& g) {
   uiText(g, "Knopf druecken", CX, CY + 50, 0x9AA7B4, &lgfx::fonts::DejaVu18);
 }
 
-// Feld unter dem Finger: 0..5 = Taste im Ring, -1 = Wischflaeche in der Mitte
+// Feld unter dem Finger: 0..5 = Taste im Ring, -1 = Mitte
+// Antippen in der Mitte: oben beim Namen des Modus = naechster Modus, darunter = naechste Seite
+static bool uiHitMode(int y) { return y < CY + 38; }
 static int uiHit(int x, int y) {
   float dx = x - CX, dy = y - CY;
   if (dx * dx + dy * dy < R_IN * R_IN) return -1;

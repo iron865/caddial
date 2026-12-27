@@ -131,8 +131,9 @@ Was auf den sechs Feldern am Rand liegt, änderst du auf einer Seite im Browser.
 | Ring drehen | Funktion des Modus: Zoom, Drehen, Schieben, Bild, Seite … |
 | Knopf kurz drücken | nächster Modus |
 | Knopf lang drücken | Programm, Einstellungen oder Ausschalten wählen: drehen, dann drücken |
-| In der Mitte wischen | Ansicht drehen, verschieben oder rollen |
-| In die Mitte tippen | nächste Tastenseite |
+| Oben in die Mitte tippen, auf den Namen des Modus | nächster Modus |
+| Unten in die Mitte tippen | nächste Tastenseite |
+| In der Mitte wischen | nichts, damit sich beim Antippen nie die Ansicht bewegt. Mit Einstellungen → Wischen „an“: Ansicht drehen, verschieben oder rollen |
 | 3-mal schnell in die Mitte tippen oder den Knopf drücken | Claude-Anzeige an und aus |
 | In der Claude-Anzeige den Ring drehen | Projekt-Übersicht |
 | 5-mal schnell in die Mitte tippen oder den Knopf drücken | PC-Anzeige an und aus |
@@ -158,6 +159,7 @@ Knopf lang drücken und nach oben auf „Einstellungen“ drehen. Drücken öffn
 |---|---|
 | Tempo | 1 bis 10, für Drehen und Schieben, auch beim Wischen, für jedes Programm einzeln |
 | Zoom, Drehen, Schieben | Empfindlichkeit vom Drehring, für jede der drei Funktionen einzeln: 1 (einfach) bis 10 (5,5-fach). Gilt in allen Programmen. |
+| Wischen | aus: Der Touchscreen ist nur zum Antippen da. an: Wischen in der Mitte bewegt die Ansicht. |
 | Richtung | Drehring normal oder umgekehrt |
 | Helligkeit | 1 bis 10, Display und Lichtring |
 | Bild | 0, 90, 180 oder 270 Grad |
