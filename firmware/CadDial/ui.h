@@ -45,13 +45,13 @@ template <class G> void uiMain(G& g, const Profile& p, int m, int page, int pres
   }
   g.fillArc(CX, CY, 114, 110, 0, 360, uiCol(g, acc));
   uiText(g, p.name, CX, CY - 60, 0x9AA7B4, &lgfx::fonts::DejaVu18);
-  uiText(g, pause ? "Pause" : p.mode[m].name, CX, CY - 14, pause ? 0x9AA7B4 : 0xFFFFFF, &lgfx::fonts::DejaVu40);
+  uiText(g, pause ? "Pause" : m == MODE_MOVE ? "Bewegen" : modeOf(p, m).name, CX, CY - 14, pause ? 0x9AA7B4 : 0xFFFFFF, &lgfx::fonts::DejaVu40);
   if (pause) {
     char s[32];
     snprintf(s, sizeof(s), "nur in %s", p.name);
     uiText(g, s, CX, CY + 24, 0xFFC53D, &lgfx::fonts::DejaVu12);
-  } else for (int i = 0; i < 3; i++)
-    g.fillSmoothCircle(CX - 20 + i * 20, CY + 24, i == m ? 6 : 4, uiCol(g, i == m ? acc : 0x4A5560));
+  } else for (int i = 0; i < MODE_COUNT; i++)
+    g.fillSmoothCircle(CX - 30 + i * 20, CY + 24, i == m ? 6 : 4, uiCol(g, i == m ? acc : 0x4A5560));
   uiText(g, pg.name, CX, CY + 56, pause ? 0x6B7785 : 0xE8EDF2, &lgfx::fonts::DejaVu18);
   if (p.pages > 1) {
     char s[8];
@@ -103,7 +103,7 @@ template <class G> void uiOff(G& g) {
 }
 
 // Feld unter dem Finger: 0..5 = Taste im Ring, -1 = Mitte
-// Antippen in der Mitte: oben beim Namen des Modus = naechster Modus, darunter = naechste Seite
+// Antippen in der Mitte: oben beim Namen des Modus = naechster Modus (bei Bewegen: Klick), darunter = naechste Seite
 static bool uiHitMode(int y) { return y < CY + 38; }
 static int uiHit(int x, int y) {
   float dx = x - CX, dy = y - CY;

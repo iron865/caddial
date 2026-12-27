@@ -6,6 +6,7 @@
 
 struct Settings {
   int tempo = 5;    // 1..10, 5 = normal, jedes Programm hat seinen eigenen Wert
+  int beweg = 5;    // 1..10, Mauszeiger im Modus Bewegen, 1 = ein Punkt je Pixel, 10 = 5,5
   int zoom  = 1;    // 1..10, Empfindlichkeit vom Drehring je Funktion, 1 = einfach, 10 = 5,5-fach
   int dreh  = 1;
   int schieb = 1;
@@ -19,7 +20,7 @@ struct Settings {
   int rechner = 0;  // 0 = auto (sagt das Hilfsprogramm), 1 = Windows oder Linux, 2 = Mac
   int tast  = 0;    // Tastatur des Computers: 0 = auto, sonst Nummer aus LAYOUTS
 };
-enum { S_TEMPO, S_ZOOM, S_DREH, S_SCHIEB, S_WISCH, S_DIR, S_HELL, S_BILD, S_AUTO, S_NUR, S_HINT, S_RECH, S_TAST, S_BACK, S_COUNT };
+enum { S_TEMPO, S_BEWEG, S_ZOOM, S_DREH, S_SCHIEB, S_WISCH, S_DIR, S_HELL, S_BILD, S_AUTO, S_NUR, S_HINT, S_RECH, S_TAST, S_BACK, S_COUNT };
 
 // Eingestellte Sprache der Tastatur am Computer, Kuerzel wie beim Hilfsprogramm
 struct Layout { const char* code; const char* name; };
@@ -36,6 +37,7 @@ static int layoutByCode(const char* c) {                     // 1.., 0 = unbekan
 struct SetRow { const char* name; const char* key; int Settings::*val; int lo, hi; };
 static const SetRow SET_ROWS[S_BACK] = {
   {"Tempo",      "tempo", &Settings::tempo, 1, 10},
+  {"Bewegen",    "ebeweg", &Settings::beweg, 1, 10},
   {"Zoom",       "ezoom", &Settings::zoom,  1, 10},
   {"Drehen",     "edreh", &Settings::dreh,  1, 10},
   {"Schieben",   "eschieb", &Settings::schieb, 1, 10},

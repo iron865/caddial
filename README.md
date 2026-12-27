@@ -128,12 +128,14 @@ Was auf den sechs Feldern am Rand liegt, änderst du auf einer Seite im Browser.
 
 | Eingabe | Wirkung |
 |---|---|
-| Ring drehen | Funktion des Modus: Zoom, Drehen, Schieben, Bild, Seite … |
+| Ring drehen | Funktion des Modus: Zoom (auch bei Bewegen), Drehen, Schieben, Bild, Seite … |
 | Knopf kurz drücken | nächster Modus |
 | Knopf lang drücken | Programm, Einstellungen oder Ausschalten wählen: drehen, dann drücken |
+| Modus **Bewegen**: Finger in der Mitte bewegen | bewegt den Mauszeiger wie ein Touchpad |
+| Modus **Bewegen**: oben in die Mitte tippen | Linksklick. Zum nächsten Modus geht es hier mit dem Knopf. |
 | Oben in die Mitte tippen, auf den Namen des Modus | nächster Modus |
 | Unten in die Mitte tippen | nächste Tastenseite |
-| In der Mitte wischen | nichts, damit sich beim Antippen nie die Ansicht bewegt. Mit Einstellungen → Wischen „an“: Ansicht drehen, verschieben oder rollen |
+| In den anderen Modi in der Mitte wischen | nichts, damit sich beim Antippen nie die Ansicht bewegt. Mit Einstellungen → Wischen „an“: Ansicht drehen, verschieben oder rollen |
 | 3-mal schnell in die Mitte tippen oder den Knopf drücken | Claude-Anzeige an und aus |
 | In der Claude-Anzeige den Ring drehen | Projekt-Übersicht |
 | 5-mal schnell in die Mitte tippen oder den Knopf drücken | PC-Anzeige an und aus |
@@ -147,9 +149,9 @@ Wechselst du das Programm und wieder zurück, sind Modus und Tastenseite noch so
 
 Der Mauszeiger muss über der Zeichenfläche stehen.
 
-| Zoom | Tastenseite | Programm wählen |
-|---|---|---|
-| ![Modus Zoom](docs/img/zoom.png) | ![Tastenseite Skizze](docs/img/skizze.png) | ![Programmauswahl](docs/img/menu1.png) |
+| Bewegen | Zoom | Tastenseite | Programm wählen |
+|---|---|---|---|
+| ![Modus Bewegen](docs/img/bewegen.png) | ![Modus Zoom](docs/img/zoom.png) | ![Tastenseite Skizze](docs/img/skizze.png) | ![Programmauswahl](docs/img/menu1.png) |
 
 ### Einstellungen
 
@@ -158,6 +160,7 @@ Knopf lang drücken und nach oben auf „Einstellungen“ drehen. Drücken öffn
 | Zeile | Werte |
 |---|---|
 | Tempo | 1 bis 10, für Drehen und Schieben, auch beim Wischen, für jedes Programm einzeln |
+| Bewegen | Geschwindigkeit vom Mauszeiger im Modus Bewegen, 1 bis 10 |
 | Zoom, Drehen, Schieben | Empfindlichkeit vom Drehring, für jede der drei Funktionen einzeln: 1 (einfach) bis 10 (5,5-fach). Gilt in allen Programmen. |
 | Wischen | aus: Der Touchscreen ist nur zum Antippen da. an: Wischen in der Mitte bewegt die Ansicht. |
 | Richtung | Drehring normal oder umgekehrt |

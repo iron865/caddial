@@ -39,8 +39,13 @@ struct Profile {
   uint32_t rgb2;                                 // zweite Logofarbe fuer den halben Ring, 0 = keine
 };
 
-// Farben der drei Modi auf dem Display
-static const uint32_t MODE_RGB[3] = {0x2FA8FF, 0xFF8A2B, 0x3DDC84};
+// Modus 0 gibt es in jedem Programm: Der Finger in der Mitte bewegt den Mauszeiger, Tippen klickt,
+// der Drehring macht dasselbe wie im ersten Modus des Programms. Danach kommen dessen drei Modi.
+enum { MODE_MOVE, MODE_COUNT = 4 };
+static const Mode& modeOf(const Profile& p, int m) { return p.mode[m > 0 ? m - 1 : 0]; }
+
+// Farben der Modi auf dem Display
+static const uint32_t MODE_RGB[MODE_COUNT] = {0xFFD23F, 0x2FA8FF, 0xFF8A2B, 0x3DDC84};
 
 // ---------- Bausteine ----------
 static constexpr Nav NAV_NONE = {0, 0, 0};
