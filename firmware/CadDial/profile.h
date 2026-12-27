@@ -11,6 +11,7 @@
 //  Platz, die anderen etwa 7 Zeichen.
 // ---------------------------------------------------------------
 #include <stdint.h>
+#include <string.h>
 
 enum : uint8_t { C = 1, S = 2, A = 4 };
 
@@ -40,9 +41,15 @@ struct Profile {
 };
 
 // Modus 0 gibt es in jedem Programm: Der Finger in der Mitte bewegt den Mauszeiger, Tippen klickt,
-// der Drehring macht dasselbe wie im ersten Modus des Programms. Danach kommen dessen drei Modi.
+// der Drehring kippt das Modell. Programme ohne 3D-Ansicht nehmen dafuer ihren ersten Modus.
+// Danach kommen die drei Modi des Programms.
 enum { MODE_MOVE, MODE_COUNT = 4 };
 static const Mode& modeOf(const Profile& p, int m) { return p.mode[m > 0 ? m - 1 : 0]; }
+
+static const Mode* tiltOf(const Profile& p) {    // Modus, der die 3D-Ansicht dreht, sonst nullptr
+  for (const Mode& m : p.mode) if (m.type == D_DRAG && strcmp(m.name, "Schieben")) return &m;
+  return nullptr;
+}
 
 // Farben der Modi auf dem Display
 static const uint32_t MODE_RGB[MODE_COUNT] = {0xFFD23F, 0x2FA8FF, 0xFF8A2B, 0x3DDC84};

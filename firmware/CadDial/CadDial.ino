@@ -7,7 +7,7 @@
      Drehring          Funktion des Modus (Zoom, Drehen, Bild, Seite ...)
      Knopf kurz        naechster Modus
      Knopf lang        Programm, Einstellungen, Ausschalten (drehen, druecken)
-     Modus Bewegen     Finger in der Mitte = Mauszeiger, Tippen = Linksklick
+     Modus Bewegen     Finger in der Mitte = Mauszeiger, Tippen = Linksklick, Ring = Kippen
      Mitte antippen    oben naechster Modus, unten naechste Tastenseite
      Wischen (Mitte)   Ansicht bewegen, nur wenn in den Einstellungen an
      Tippen (Mitte)    naechste Tastenseite
@@ -50,7 +50,7 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.12.0"
+#define VERSION "1.13.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -91,11 +91,17 @@ USBHIDKeyboard keyboard;
 struct UsbHid {
   bool mac = false;
   void modDown(uint8_t m) {
+#ifdef TEST_AUS
+    return;                             // die Testfassung drueckt keine Tasten
+#endif
     if (m & C) keyboard.press(KEY_LEFT_CTRL);
     if (m & S) keyboard.press(KEY_LEFT_SHIFT);
     if (m & A) keyboard.press(KEY_LEFT_ALT);
   }
   void modUp(uint8_t m) {
+#ifdef TEST_AUS
+    return;
+#endif
     if (m & A) keyboard.release(KEY_LEFT_ALT);
     if (m & S) keyboard.release(KEY_LEFT_SHIFT);
     if (m & C) keyboard.release(KEY_LEFT_CTRL);
@@ -113,10 +119,23 @@ struct UsbHid {
     if (m) modUp(m);
     if (cmd) keyboard.release(KEY_LEFT_GUI);
   }
+#ifdef TEST_AUS                         // die Testfassung fasst die echte Maus nicht an
+  void btnDown(uint8_t b) { btn |= b; }
+  void btnUp(uint8_t b)   { btn &= ~b; }
+#else
   void btnDown(uint8_t b) { mouse.press(b); }
   void btnUp(uint8_t b)   { mouse.release(b); }
+#endif
+  int sumX = 0, sumY = 0, btn = 0;       // nur zum Pruefen: Weg mit gedrueckter Taste
   uint32_t moved = 0;                   // nur zum Pruefen
-  void move(int x, int y) { moved += abs(x) + abs(y); mouse.move(x, y, 0); }
+  void move(int x, int y) {
+    moved += abs(x) + abs(y);
+#ifdef TEST_AUS
+    if (btn) { sumX += x; sumY += y; }
+#else
+    mouse.move(x, y, 0);
+#endif
+  }
   void wait(int ms)       { delay(ms); }
   uint32_t clicks = 0;                  // nur zum Pruefen
   void click() {
@@ -246,7 +265,9 @@ static void wheel(uint8_t mod, int steps, int side, uint32_t now) {
     wheelRelease();
     if (mod) { hid.modDown(mod); delay(10); wheelMod = mod; }
   }
+#ifndef TEST_AUS
   mouse.move(0, 0, constrain(steps, -40, 40), constrain(side, -10, 10));
+#endif
   wheelTime = now;
 }
 static void sendAction(const Action& a) {
@@ -527,7 +548,9 @@ static void handleSerial() {
     if (!strcmp(line, "5X")) { for (int i = 0; i < 5; i++) burst(byKnob, millis()); Serial.printf("CadDial Anzeige %d\n", screen); }
     if (!strcmp(line, "RAM")) Serial.printf("CadDial frei %u kleinster %u\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
     if (sscanf(line, "TIPP %d %d %d", &simX, &simY, &simDx) == 3) simAt = millis();
-    if (!strcmp(line, "STAND")) { Serial.printf("CadDial Anzeige %d Modus %d Seite %d Maus %u Klicks %u Wischen %d offen %d vorne %d Pause %d\n", screen, mode, page, (unsigned)hid.moved, (unsigned)hid.clicks, cfg.wisch, offen, front, paused()); simAt = 0; }
+    if (!strcmp(line, "STAND")) { Serial.printf("CadDial Anzeige %d Modus %d Seite %d Maus %u Klicks %u Wischen %d offen %d vorne %d Pause %d Zug %d,%d Taste %d\n", screen, mode, page, (unsigned)hid.moved, (unsigned)hid.clicks, cfg.wisch, offen, front, paused(), hid.sumX, hid.sumY, hid.btn); simAt = 0; }
+    if (!strncmp(line, "RAST ", 5)) encCount = encCount + 4 * atoi(line + 5);
+    if (!strncmp(line, "PROG ", 5)) { pending = -1; setProfile(profileByName(line + 5)); }
     if (!strcmp(line, "OFFEN")) offen = true;
     if (!strcmp(line, "WISCH0")) cfg.wisch = 0;     // nicht gespeichert
     if (!strcmp(line, "WISCH1")) cfg.wisch = 1;
@@ -587,6 +610,12 @@ static void handleKnob(uint32_t now) {
   const Profile& p = PROFILES[profile];
   const Mode& m = modeOf(p, mode);
   static int rest = 0;
+  const Mode* tilt = mode == MODE_MOVE ? tiltOf(p) : nullptr;
+  if (tilt) {                           // rechtsherum: mehr von oben, linksherum: mehr von unten
+    wheelRelease();
+    drag.add(tilt->nav, 0, setScale(s, cfg.dreh, KNOB_STEP * cfg.tempo / 5, rest), now);
+    return;
+  }
   switch (m.type) {
     case D_WHEEL: wheel(m.mod, setScale(s, sensOf(m), 1, rest) * p.zoomDir, 0, now); break;
     case D_DRAG:  wheelRelease(); drag.add(m.nav, setScale(s, sensOf(m), KNOB_STEP * cfg.tempo / 5, rest), 0, now); break;

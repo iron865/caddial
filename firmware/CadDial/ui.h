@@ -44,6 +44,11 @@ template <class G> void uiMain(G& g, const Profile& p, int m, int page, int pres
            i == pressed ? 0x000000 : pause ? 0x5A6672 : 0xE8EDF2, &lgfx::fonts::DejaVu12);
   }
   g.fillArc(CX, CY, 114, 110, 0, 360, uiCol(g, acc));
+  if (m == MODE_MOVE && !pause) {                // sagt gleich, was der Ring hier macht
+    char s[24];
+    snprintf(s, sizeof(s), "Ring: %s", tiltOf(p) ? "Kippen" : modeOf(p, m).name);
+    uiText(g, s, CX, CY - 84, acc, &lgfx::fonts::DejaVu12);
+  }
   uiText(g, p.name, CX, CY - 60, 0x9AA7B4, &lgfx::fonts::DejaVu18);
   uiText(g, pause ? "Pause" : m == MODE_MOVE ? "Bewegen" : modeOf(p, m).name, CX, CY - 14, pause ? 0x9AA7B4 : 0xFFFFFF, &lgfx::fonts::DejaVu40);
   if (pause) {

@@ -128,10 +128,11 @@ Was auf den sechs Feldern am Rand liegt, änderst du auf einer Seite im Browser.
 
 | Eingabe | Wirkung |
 |---|---|
-| Ring drehen | Funktion des Modus: Zoom (auch bei Bewegen), Drehen, Schieben, Bild, Seite … |
+| Ring drehen | Funktion des Modus: Kippen (bei Bewegen), Zoom, Drehen, Schieben, Bild, Seite … |
 | Knopf kurz drücken | nächster Modus |
 | Knopf lang drücken | Programm, Einstellungen oder Ausschalten wählen: drehen, dann drücken |
 | Modus **Bewegen**: Finger in der Mitte bewegen | bewegt den Mauszeiger wie ein Touchpad |
+| Modus **Bewegen**: Ring drehen | kippt das Modell nach oben oder unten. In Programmen ohne 3D-Ansicht: Zoom oder die erste Funktion des Programms |
 | Modus **Bewegen**: oben in die Mitte tippen | Linksklick. Zum nächsten Modus geht es hier mit dem Knopf. |
 | Oben in die Mitte tippen, auf den Namen des Modus | nächster Modus |
 | Unten in die Mitte tippen | nächste Tastenseite |
@@ -161,7 +162,7 @@ Knopf lang drücken und nach oben auf „Einstellungen“ drehen. Drücken öffn
 |---|---|
 | Tempo | 1 bis 10, für Drehen und Schieben, auch beim Wischen, für jedes Programm einzeln |
 | Bewegen | Geschwindigkeit vom Mauszeiger im Modus Bewegen, 1 bis 10 |
-| Zoom, Drehen, Schieben | Empfindlichkeit vom Drehring, für jede der drei Funktionen einzeln: 1 (einfach) bis 10 (5,5-fach). Gilt in allen Programmen. |
+| Zoom, Drehen, Schieben | Empfindlichkeit vom Drehring („Drehen“ gilt auch fürs Kippen), für jede der drei Funktionen einzeln: 1 (einfach) bis 10 (5,5-fach). Gilt in allen Programmen. |
 | Wischen | aus: Der Touchscreen ist nur zum Antippen da. an: Wischen in der Mitte bewegt die Ansicht. |
 | Richtung | Drehring normal oder umgekehrt |
 | Helligkeit | 1 bis 10, Display und Lichtring |
