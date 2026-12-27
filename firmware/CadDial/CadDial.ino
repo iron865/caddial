@@ -48,7 +48,7 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.9.0"
+#define VERSION "1.10.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -215,7 +215,7 @@ static void wheel(uint8_t mod, int steps, int side, uint32_t now) {
     wheelRelease();
     if (mod) { hid.modDown(mod); delay(10); wheelMod = mod; }
   }
-  mouse.move(0, 0, constrain(steps, -10, 10), constrain(side, -10, 10));
+  mouse.move(0, 0, constrain(steps, -40, 40), constrain(side, -10, 10));
   wheelTime = now;
 }
 static void sendAction(const Action& a) {
@@ -251,6 +251,7 @@ static void applySystem() {
 static const char* setupFoot() {
   static char s[32];
   if (setSel == S_TEMPO)                      snprintf(s, sizeof(s), "nur %s", PROFILES[profile].name);
+  else if (setSel >= S_ZOOM && setSel <= S_SCHIEB) return "Empfindlichkeit";
   else if (setSel == S_RECH && !cfg.rechner)  snprintf(s, sizeof(s), "jetzt %s", hid.mac ? "Mac" : "PC");
   else if (setSel == S_TAST && !cfg.tast)     snprintf(s, sizeof(s), "jetzt %s", LAYOUTS[layoutNow() - 1].name);
   else return "Knopf = OK";
@@ -508,6 +509,13 @@ static void handleSerial() {
   }
 }
 
+// Welche Empfindlichkeit gilt: nur fuer Zoom, Drehen und Schieben. Rollen, Undo, Bild und Seite
+// bleiben bei einem Schritt je Raste.
+static int sensOf(const Mode& m) {
+  if (m.type == D_DRAG) return strcmp(m.name, "Schieben") ? cfg.dreh : cfg.schieb;
+  return m.type == D_WHEEL && !strcmp(m.name, "Zoom") ? cfg.zoom : 1;
+}
+
 static void handleKnob(uint32_t now) {
   int s = encSteps();
   if (!s) return;
@@ -540,9 +548,10 @@ static void handleKnob(uint32_t now) {
   if (paused()) return;
   const Profile& p = PROFILES[profile];
   const Mode& m = p.mode[mode];
+  static int rest = 0;
   switch (m.type) {
-    case D_WHEEL: wheel(m.mod, s * p.zoomDir, 0, now); break;
-    case D_DRAG:  wheelRelease(); drag.add(m.nav, s * KNOB_STEP * cfg.tempo / 5, 0, now); break;
+    case D_WHEEL: wheel(m.mod, setScale(s, sensOf(m), 1, rest) * p.zoomDir, 0, now); break;
+    case D_DRAG:  wheelRelease(); drag.add(m.nav, setScale(s, sensOf(m), KNOB_STEP * cfg.tempo / 5, rest), 0, now); break;
     case D_KEYS: {
       letGo();
       const Key& k = s > 0 ? m.cw : m.ccw;

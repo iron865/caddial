@@ -156,7 +156,8 @@ Knopf lang drücken und nach oben auf „Einstellungen“ drehen. Drücken öffn
 
 | Zeile | Werte |
 |---|---|
-| Tempo | 1 bis 10, für Drehen und Schieben, für jedes Programm einzeln |
+| Tempo | 1 bis 10, für Drehen und Schieben, auch beim Wischen, für jedes Programm einzeln |
+| Zoom, Drehen, Schieben | Empfindlichkeit vom Drehring, für jede der drei Funktionen einzeln: 1 (einfach) bis 10 (5,5-fach). Gilt in allen Programmen. |
 | Richtung | Drehring normal oder umgekehrt |
 | Helligkeit | 1 bis 10, Display und Lichtring |
 | Bild | 0, 90, 180 oder 270 Grad |

@@ -6,6 +6,9 @@
 
 struct Settings {
   int tempo = 5;    // 1..10, 5 = normal, jedes Programm hat seinen eigenen Wert
+  int zoom  = 1;    // 1..10, Empfindlichkeit vom Drehring je Funktion, 1 = einfach, 10 = 5,5-fach
+  int dreh  = 1;
+  int schieb = 1;
   int dir   = 0;    // 1 = Drehring umgekehrt
   int hell  = 6;    // 1..10, Display und Lichtring
   int bild  = 0;    // 0..3 = 0/90/180/270 Grad
@@ -15,7 +18,7 @@ struct Settings {
   int rechner = 0;  // 0 = auto (sagt das Hilfsprogramm), 1 = Windows oder Linux, 2 = Mac
   int tast  = 0;    // Tastatur des Computers: 0 = auto, sonst Nummer aus LAYOUTS
 };
-enum { S_TEMPO, S_DIR, S_HELL, S_BILD, S_AUTO, S_NUR, S_HINT, S_RECH, S_TAST, S_BACK, S_COUNT };
+enum { S_TEMPO, S_ZOOM, S_DREH, S_SCHIEB, S_DIR, S_HELL, S_BILD, S_AUTO, S_NUR, S_HINT, S_RECH, S_TAST, S_BACK, S_COUNT };
 
 // Eingestellte Sprache der Tastatur am Computer, Kuerzel wie beim Hilfsprogramm
 struct Layout { const char* code; const char* name; };
@@ -32,6 +35,9 @@ static int layoutByCode(const char* c) {                     // 1.., 0 = unbekan
 struct SetRow { const char* name; const char* key; int Settings::*val; int lo, hi; };
 static const SetRow SET_ROWS[S_BACK] = {
   {"Tempo",      "tempo", &Settings::tempo, 1, 10},
+  {"Zoom",       "ezoom", &Settings::zoom,  1, 10},
+  {"Drehen",     "edreh", &Settings::dreh,  1, 10},
+  {"Schieben",   "eschieb", &Settings::schieb, 1, 10},
   {"Richtung",   "dir",   &Settings::dir,   0, 1},
   {"Helligkeit", "hell",  &Settings::hell,  1, 10},
   {"Bild",       "bild",  &Settings::bild,  0, 3},
@@ -60,6 +66,14 @@ static void setText(const Settings& s, int row, char* out, size_t n) {
     case S_TAST: snprintf(out, n, "%s", s.tast ? LAYOUTS[s.tast - 1].name : "auto"); break;
     default:     snprintf(out, n, "%d", s.*SET_ROWS[row].val);
   }
+}
+// Rasten mal Empfindlichkeit: 1 = 1-fach, 2 = 1,5-fach ... 10 = 5,5-fach. Halbe Schritte
+// bleiben in rest stehen, beim Wechsel der Drehrichtung faengt es neu an.
+static int setScale(int steps, int sens, int unit, int& rest) {
+  if ((steps > 0 && rest < 0) || (steps < 0 && rest > 0)) rest = 0;
+  int v = steps * unit * (sens + 1) + rest;
+  rest = v % 2;
+  return v / 2;
 }
 static int setBacklight(const Settings& s) { return 10 + s.hell * 24; }   // 6 -> 154, 10 -> 250
 static int setRing(const Settings& s)      { return s.hell * 7; }         // 6 -> 42
