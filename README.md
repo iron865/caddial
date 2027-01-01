@@ -222,6 +222,7 @@ Druckdateien als 3MF, STL und STEP mit Bauanleitung, [beide im Vergleich](gehaeu
 | Es schaltet nicht von selbst um | Einstellungen → Automatik muss an sein. Linux: `~/.local/bin/caddial-auto test` zeigt, was erkannt wird. |
 | Keine Auto-Pause über Bluetooth | Geht nur unter Linux, mit CadDial ab 1.15.0 und dem aktuellen Hilfsprogramm: den Befehl aus [Automatisch umschalten](#automatisch-umschalten-freiwillig) noch einmal ausführen. |
 | Claude-Anzeige meldet „Kein Kontakt“ | Hilfsprogramm einrichten und CadDial aktualisieren (beides ab Version 1.4) oder das Kabel neu einstecken. |
+| Nach dem Wiedereinschalten startet CadDial beim ersten Knopfdruck neu | Fehler bis 1.15.0. Auf 1.15.1 aktualisieren. |
 | Claude-Anzeige bleibt auf „Bereit“ | Claude Code neu starten. Es muss schon einmal gelaufen sein, bevor du das Hilfsprogramm einrichtest. |
 | Zeiger landet nach dem Drehen versetzt | In Windows die „Zeigerbeschleunigung“ ausschalten |
 | Y und Z oder Zeichen vertauscht | Einstellungen → Tastatur auf die Sprache stellen, die am Computer eingestellt ist |

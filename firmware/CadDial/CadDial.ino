@@ -52,7 +52,7 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.15.0"
+#define VERSION "1.15.1"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -547,6 +547,9 @@ struct LineIn {                          // sammelt Zeichen, bis eine Zeile fert
     return ok;
   }
 };
+#ifdef TEST_AUS
+static void handleButton(uint32_t now);
+#endif
 static void handleLine(char* line) {
   pcSeen = millis() ? millis() : 1;
   if (!strncmp(line, "APP ", 4) && cfg.autom)
@@ -579,6 +582,16 @@ static void handleLine(char* line) {
   if (sscanf(line, "USBWEG %u", &usbWeg) == 1) { usbWeg = millis() + usbWeg * 1000; io->println("CadDial USB ab"); io->flush(); delay(200); tud_disconnect(); }
   if (!strcmp(line, "NUMBT"))  { bleKeyDown(KEY_NUM_LOCK, hid.map); delay(30); bleKeyUp(KEY_NUM_LOCK, hid.map); io->printf("CadDial Num ueber Bluetooth, gesendet %u fehlt %u\n", (unsigned)bleSent(), (unsigned)bleFailed()); }
   if (!strcmp(line, "CRASH")) abort();
+  if (!strcmp(line, "TIEF")) {          // zieht die Leitung vom Knopf so auf 0 V wie ein Druck
+    io->printf("CadDial Knopf unten\n"); io->flush(); delay(50);
+    gpio_set_level((gpio_num_t)P_KEY, 0); gpio_set_direction((gpio_num_t)P_KEY, GPIO_MODE_INPUT_OUTPUT_OD); delay(120);
+    bool l = digitalRead(P_KEY) == LOW; handleButton(millis()); delay(30); handleButton(millis()); delay(500);
+    gpio_set_level((gpio_num_t)P_KEY, 1); gpio_set_direction((gpio_num_t)P_KEY, GPIO_MODE_INPUT); delay(30); handleButton(millis()); delay(30); handleButton(millis());
+    io->printf("CadDial Knopf wieder oben %d\n", l);
+  }
+  if (!strcmp(line, "WERTE")) io->printf("CadDial Start %d Claude %c %u Schritte %d %s | PC %d %d %d vor %u ms, %s, %s, %s\n", (int)esp_reset_reason(), claudeNow(claude, millis()), (unsigned)claude.sek, claude.schritte, claude.text,
+    pcStand.wert[0], pcStand.wert[1], pcStand.wert[2], (unsigned)(pcStand.um ? millis() - pcStand.um : 0), pcStand.text[0], pcStand.text[1], pcStand.text[2]);
+  if (!strcmp(line, "LISTE")) io->printf("CadDial Projekte %u\n", (unsigned)projekte.da.size());
   if (!strcmp(line, "NUMUSB")) { keyboard.press(KEY_NUM_LOCK); delay(30); keyboard.release(KEY_NUM_LOCK); io->println("CadDial Num ueber USB"); }
   if (!strcmp(line, "GRIFF")) bleInfo();
   if (!strcmp(line, "BT0")) cfg.bt = 0;           // nicht gespeichert
@@ -669,6 +682,14 @@ static void handleKnob(uint32_t now) {
   }
 }
 
+// Das Wecken ueber den Knopf ueberlebt den Neustart nach dem Schlaf. pinMode() macht daraus einen
+// Interrupt ohne Ende, sobald der Knopf gedrueckt ist, und der Waechter startet das Geraet neu.
+static void keyWakeOff() {
+  gpio_wakeup_disable((gpio_num_t)P_KEY);
+  gpio_intr_disable((gpio_num_t)P_KEY);
+  gpio_set_intr_type((gpio_num_t)P_KEY, GPIO_INTR_DISABLE);
+}
+
 // ---------- Ausschalten ----------
 // Der Knopf (GPIO41) kann den Chip nur aus dem leichten Schlaf wecken, nicht aus
 // dem tiefen. Danach startet das Geraet neu und meldet sich frisch am USB an.
@@ -702,6 +723,7 @@ static void powerOff() {
 #endif
   for (int i = 0; i < 300 && digitalRead(P_KEY) == LOW; i++) delay(10);   // Loslassen abwarten
   delay(50);
+  keyWakeOff();
   ESP.restart();
 }
 
@@ -845,7 +867,7 @@ static bool usbHost() {
 #endif
   return tud_mounted() && !tud_suspended();
 }
-// Stuerzt das Geraet beim Einschalten von Bluetooth ab, bleibt es beim naechsten Start aus.
+// Stuerzt das Geraet beim Einschalten von Bluetooth zweimal hintereinander ab, bleibt es aus.
 // Sonst kaeme man auch zum Aufspielen nicht mehr heran. In den Einstellungen aus und an = neuer Versuch.
 static void linkTick(uint32_t now) {
   static uint32_t probe = 0;
@@ -858,13 +880,13 @@ static void linkTick(uint32_t now) {
   last = now;
   if (screen != SETUP || !setEdit) {    // erst nach dem Bestaetigen schalten
     if (cfg.bt && btSafe && bleState() == BLE_OFF) {
-      prefs.putInt("btprobe", 1);
+      prefs.putInt("btprobe", prefs.getInt("btprobe", 0) + 1);
       probe = now;
       bool neu = prefs.getInt("btdb", 1) != BLE_DB;
       bleStart(neu);
       if (neu) prefs.putInt("btdb", BLE_DB);
     }
-    if (!cfg.bt) btSafe = true;
+    if (!cfg.bt && !btSafe) { btSafe = true; prefs.putInt("btprobe", 0); }
     if (!cfg.bt && bleState() != BLE_OFF) { letGo(); hid.ble = false; bleStop(); }
   }
   static int source = -1;
@@ -879,6 +901,7 @@ static void linkTick(uint32_t now) {
 }
 
 void setup() {
+  keyWakeOff();
   pinMode(P_PWRLED, OUTPUT); digitalWrite(P_PWRLED, LOW);
   pinMode(P_PWR1, OUTPUT);   digitalWrite(P_PWR1, HIGH);
   // why: bleibt aus. Versorgt ein Akku-Modul ueber die Buchse UART, soll der PC nicht hineinspeisen
@@ -926,7 +949,8 @@ void setup() {
   attachInterrupt(P_ENC_B, encIsr, CHANGE);
   esp_reset_reason_t why = esp_reset_reason();     // Kabel ab oder neu aufgespielt zaehlt nicht als Absturz
   bool crash = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT || why == ESP_RST_BROWNOUT;
-  btSafe = !(crash && prefs.getInt("btprobe", 0));
+  if (!crash) prefs.putInt("btprobe", 0);
+  btSafe = prefs.getInt("btprobe", 0) < 2;         // erst nach zwei Abstuerzen hintereinander aus
   used();
 }
 

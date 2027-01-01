@@ -40,7 +40,7 @@ Werkzeug: kleiner Schlitz- und Kreuzschraubendreher, 2-mm-Innensechskant, Messer
 
 ## 3. Software aufspielen
 
-Nimm **CadDial 1.15.0** oder neuer. Spiel sie auf, bevor du etwas anschließt: am einfachsten über die [Installationsseite](https://iron865.github.io/caddial/). Danach sind die Knöpfe BOOT und RESET nur noch bei offenem Gehäuse erreichbar.
+Nimm **CadDial 1.15.1** oder neuer. Spiel sie auf, bevor du etwas anschließt: am einfachsten über die [Installationsseite](https://iron865.github.io/caddial/). Danach sind die Knöpfe BOOT und RESET nur noch bei offenem Gehäuse erreichbar.
 
 Ältere Fassungen sind für den Akku-Umbau nicht geeignet: Erst ab 1.14.0 bleibt der 5-V-Ausgang der Buchse UART ausgeschaltet, damit der Computer über das USB-Kabel keinen Strom in das Lademodul drückt.
 
