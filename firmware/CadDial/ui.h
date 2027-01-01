@@ -29,6 +29,7 @@ template <class G> void uiFit(G& g, char* s, int width, const lgfx::IFont* f) {
 }
 
 // pause: Das Programm ist am PC nicht vorne, darum wirkt hier gerade nichts
+static int btShow = 0;                   // unten im Hauptbild: 0 = nichts, 1 = wartet auf einen Computer, 2 = ueber Bluetooth verbunden
 template <class G> void uiMain(G& g, const Profile& p, int m, int page, int pressed, bool pause = false) {
   g.fillScreen(uiCol(g, 0x000000));
   uint32_t acc = pause ? 0x2B333D : MODE_RGB[m];
@@ -61,8 +62,9 @@ template <class G> void uiMain(G& g, const Profile& p, int m, int page, int pres
   if (p.pages > 1) {
     char s[8];
     snprintf(s, sizeof(s), "%d/%d", page + 1, p.pages);
-    uiText(g, s, CX, CY + 82, 0x9AA7B4, &lgfx::fonts::DejaVu12);
+    uiText(g, s, CX, CY + 80, 0x9AA7B4, &lgfx::fonts::DejaVu12);
   }
+  if (btShow) uiText(g, btShow == 2 ? "Bluetooth" : "BT wartet", CX, CY + 97, btShow == 2 ? 0x2FA8FF : 0x6B7785, &lgfx::fonts::DejaVu12);
 }
 
 static uint32_t profileRing(const Profile& p, int led) { return ringColor(p.rgb2 && led >= 4 ? p.rgb2 : p.rgb); }

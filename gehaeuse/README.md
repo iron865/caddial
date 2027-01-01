@@ -1,34 +1,15 @@
-# Tischgehäuse zum Drucken
+# Gehäuse zum Drucken
 
-![Gehäuse von vorn und von hinten](vorschau.png)
+Es gibt zwei Versionen. Beide halten das CrowPanel 1.46" um 35° geneigt auf dem Tisch, und auf beiden läuft dieselbe CadDial-Software.
 
-Hält das CrowPanel 1.46" um 35° geneigt auf dem Tisch, mit USB-C-Buchse hinten.
+| | [Version 1: mit Kabel](version-1/) | [Version 2: mit Akku](version-2/) |
+|---|---|---|
+| | <img src="version-1/vorschau.png" width="380" alt="Version 1 von vorn und hinten"> | <img src="version-2/vorschau.png" width="380" alt="Version 2 von vorn und hinten"> |
+| Strom | über das USB-Kabel vom Computer | Akku mit 1100 mAh, geladen über USB-C |
+| Verbindung | USB | Bluetooth, auf Wunsch auch USB |
+| Zusätzliche Teile | USB-C-Einbaubuchse | Akku und Lademodul |
+| Löten | je nach Buchse | nein, alles wird gesteckt und geschraubt |
+| Teile zum Drucken | 2 | 3 |
+| Druckdatei | [CadDial_Gehaeuse.3mf](version-1/CadDial_Gehaeuse.3mf) | [CadDial_Akku-Gehaeuse.3mf](version-2/CadDial_Akku-Gehaeuse.3mf) |
 
-> **Noch ein Entwurf:** Das Gehäuse passt am CAD-Modell von Elecrow, wurde aber noch nicht gedruckt. Miss vor dem Druck deine USB-C-Buchse nach.
-
-| Datei | Wofür |
-|---|---|
-| [`CadDial_Gehaeuse.3mf`](CadDial_Gehaeuse.3mf) | beide Teile fertig angeordnet, direkt im Slicer öffnen |
-| [`gehaeuse.stl`](gehaeuse.stl), [`boden.stl`](boden.stl) | einzeln, schon richtig herum gelegt |
-| [`gehaeuse.step`](gehaeuse.step), [`boden.step`](boden.step) | zum Ändern im CAD-Programm |
-
-## Drucken
-- PETG oder PLA, etwa 30 g, 3 Wände, 0,2 mm Schichthöhe
-- Füllung: 20 % beim Gehäuse, 25 % beim Boden
-- Das Rohr steht mit der Displayseite auf dem Druckbett.
-- Stützen: Nur zwei kleine Stellen innen im Rohr hängen mit etwa 55° über. Die 3MF-Datei schaltet dort Stützen ein. Der Boden braucht keine.
-
-## Zusätzlich nötig
-- 2 Senkkopfschrauben M3 × 10
-- 5 Gummifüße, 8 mm
-- USB-C-Buchse zum Anschrauben: 17 mm Lochabstand, Öffnung 10,4 × 5,6 mm. Für C-auf-C-Kabel mit 5,1-kΩ-Widerständen an CC1 und CC2.
-- 4-poliger MX1.25-Stecker
-
-## Zusammenbauen
-1. **Zuerst CadDial aufspielen.** BOOT und RESET sind danach nur bei abgenommenem Boden erreichbar.
-2. Den originalen Rückdeckel des CrowPanel abschrauben. Die drei M2-Schrauben aufheben.
-3. Das Gehäuse an seine Stelle setzen und mit denselben drei Schrauben befestigen.
-4. Die USB-C-Buchse in die Rückwand schrauben und verdrahten: 5 V, GND, D+ und D−.
-5. Den Boden vorn einhaken, hinten mit den zwei M3-Schrauben festschrauben und die Gummifüße aufkleben.
-
-> **Achtung:** Vergleiche die Adern vor dem Anschließen mit dem [Schaltplan von Elecrow](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display). Vertauschte Adern können das Board beschädigen.
+Beide sind noch Entwürfe und wurden noch nicht gedruckt. Die Teile der beiden Versionen passen nicht untereinander.

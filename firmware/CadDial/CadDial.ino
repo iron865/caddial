@@ -1,7 +1,7 @@
 /* ================================================================
    CadDial - Bediengeraet fuer SolidCraft, ArtCraft und andere CAD-
    Programme mit dem Elecrow CrowPanel 1.46"
-   Meldet sich per USB-Kabel als Maus + Tastatur an.
+   Meldet sich per USB-Kabel oder Bluetooth als Maus + Tastatur an.
 
    Bedienung
      Drehring          Funktion des Modus (Zoom, Drehen, Bild, Seite ...)
@@ -28,6 +28,7 @@
 #include <Preferences.h>
 #include <driver/gpio.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
 #include <tusb.h>
 #include <USB.h>
 #include <USBHIDMouse.h>
@@ -47,10 +48,11 @@
 #include "claude.h"
 #include "projekte.h"
 #include "pc.h"
+#include "ble.h"
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.13.0"
+#define VERSION "1.14.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -88,43 +90,53 @@ class Lcd : public lgfx::LGFX_Device {
 static struct UsbName { UsbName() { USB.productName("CadDial"); } } usbName;
 USBHIDMouse mouse;
 USBHIDKeyboard keyboard;
-struct UsbHid {
+struct UsbHid {                         // schickt alles ueber USB oder ueber Bluetooth
   bool mac = false;
+  bool ble = false;                     // true = gerade ueber Bluetooth
+  const uint8_t* map = KeyboardLayout_de_DE;
+  void keyDown(uint8_t k) { if (ble) bleKeyDown(k, map); else keyboard.press(k); }
+  void keyUp(uint8_t k)   { if (ble) bleKeyUp(k, map);   else keyboard.release(k); }
+  void btnSend(uint8_t set, uint8_t clear) {
+    if (ble) bleButtons(set, clear);
+    else if (set) mouse.press(set);
+    else mouse.release(clear);
+  }
+  void wheel(int steps, int side) { if (ble) bleWheel(steps, side); else mouse.move(0, 0, steps, side); }
   void modDown(uint8_t m) {
 #ifdef TEST_AUS
     return;                             // die Testfassung drueckt keine Tasten
 #endif
-    if (m & C) keyboard.press(KEY_LEFT_CTRL);
-    if (m & S) keyboard.press(KEY_LEFT_SHIFT);
-    if (m & A) keyboard.press(KEY_LEFT_ALT);
+    if (m & C) keyDown(KEY_LEFT_CTRL);
+    if (m & S) keyDown(KEY_LEFT_SHIFT);
+    if (m & A) keyDown(KEY_LEFT_ALT);
   }
   void modUp(uint8_t m) {
 #ifdef TEST_AUS
     return;
 #endif
-    if (m & A) keyboard.release(KEY_LEFT_ALT);
-    if (m & S) keyboard.release(KEY_LEFT_SHIFT);
-    if (m & C) keyboard.release(KEY_LEFT_CTRL);
+    if (m & A) keyUp(KEY_LEFT_ALT);
+    if (m & S) keyUp(KEY_LEFT_SHIFT);
+    if (m & C) keyUp(KEY_LEFT_CTRL);
   }
   void tap(uint8_t m, uint8_t k) {
 #ifdef TEST_AUS
     Serial.printf("CadDial Taste %d %d\n", m, k); return;
 #endif
     bool cmd = mac && (m & C);          // am Mac heisst es Cmd + Z statt Strg + Z
-    if (cmd) { m &= ~C; keyboard.press(KEY_LEFT_GUI); }
+    if (cmd) { m &= ~C; keyDown(KEY_LEFT_GUI); }
     if (m) modDown(m);
     if (m || cmd) delay(12);
-    keyboard.press(k); delay(18); keyboard.release(k);
+    keyDown(k); delay(18); keyUp(k);
     if (m || cmd) delay(8);
     if (m) modUp(m);
-    if (cmd) keyboard.release(KEY_LEFT_GUI);
+    if (cmd) keyUp(KEY_LEFT_GUI);
   }
 #ifdef TEST_AUS                         // die Testfassung fasst die echte Maus nicht an
   void btnDown(uint8_t b) { btn |= b; }
   void btnUp(uint8_t b)   { btn &= ~b; }
 #else
-  void btnDown(uint8_t b) { mouse.press(b); }
-  void btnUp(uint8_t b)   { mouse.release(b); }
+  void btnDown(uint8_t b) { btnSend(b, 0); }
+  void btnUp(uint8_t b)   { btnSend(0, b); }
 #endif
   int sumX = 0, sumY = 0, btn = 0;       // nur zum Pruefen: Weg mit gedrueckter Taste
   uint32_t moved = 0;                   // nur zum Pruefen
@@ -133,7 +145,7 @@ struct UsbHid {
 #ifdef TEST_AUS
     if (btn) { sumX += x; sumY += y; }
 #else
-    mouse.move(x, y, 0);
+    if (ble) bleMove(x, y); else mouse.move(x, y, 0);
 #endif
   }
   void wait(int ms)       { delay(ms); }
@@ -266,7 +278,7 @@ static void wheel(uint8_t mod, int steps, int side, uint32_t now) {
     if (mod) { hid.modDown(mod); delay(10); wheelMod = mod; }
   }
 #ifndef TEST_AUS
-  mouse.move(0, 0, constrain(steps, -40, 40), constrain(side, -10, 10));
+  hid.wheel(constrain(steps, -40, 40), constrain(side, -10, 10));
 #endif
   wheelTime = now;
 }
@@ -298,8 +310,10 @@ static int toldMac = 0, toldLayout = 1; // vom Hilfsprogramm gemeldet, gilt bei 
 static int layoutNow() { return cfg.tast ? cfg.tast : toldLayout; }
 static void applySystem() {
   hid.mac = cfg.rechner ? cfg.rechner == 2 : toldMac;
-  keyboard.begin(LAYOUT_MAP[layoutNow() - 1]);
+  hid.map = LAYOUT_MAP[layoutNow() - 1];
+  keyboard.begin(hid.map);
 }
+static bool btSafe = true;              // false = Bluetooth ist beim letzten Start abgestuerzt
 static const char* setupFoot() {
   static char s[32];
   if (setSel == S_TEMPO)                      snprintf(s, sizeof(s), "nur %s", PROFILES[profile].name);
@@ -307,6 +321,7 @@ static const char* setupFoot() {
   else if (setSel == S_WISCH) return "bewegt die Ansicht";
   else if (setSel == S_RECH && !cfg.rechner)  snprintf(s, sizeof(s), "jetzt %s", hid.mac ? "Mac" : "PC");
   else if (setSel == S_TAST && !cfg.tast)     snprintf(s, sizeof(s), "jetzt %s", LAYOUTS[layoutNow() - 1].name);
+  else if (setSel == S_BT) return !cfg.bt ? "nur USB" : !btSafe ? "Fehler: aus und an" : bleState() == BLE_READY ? (hid.ble ? "verbunden" : "verbunden, USB aktiv") : "bereit zum Koppeln";
   else return "Knopf = OK";
   return s;
 }
@@ -511,6 +526,10 @@ static uint32_t slowest = 0;
 #endif
 
 // ---------- Meldungen vom PC (caddial-auto): "APP SolidCraft" ----------
+static bool usbHost();
+#ifdef TEST_AUS
+static bool nurBt = false;              // tut so, als haenge kein Computer am Kabel
+#endif
 static void handleSerial() {
   static char line[128];
   static size_t len = 0;
@@ -552,6 +571,14 @@ static void handleSerial() {
     if (!strncmp(line, "RAST ", 5)) encCount = encCount + 4 * atoi(line + 5);
     if (!strncmp(line, "PROG ", 5)) { pending = -1; setProfile(profileByName(line + 5)); }
     if (!strcmp(line, "OFFEN")) offen = true;
+    if (!strcmp(line, "NURBT")) nurBt = true;
+    if (!strcmp(line, "NUMBT"))  { bleKeyDown(KEY_NUM_LOCK, hid.map); delay(30); bleKeyUp(KEY_NUM_LOCK, hid.map); Serial.printf("CadDial Num ueber Bluetooth, gesendet %u fehlt %u\n", (unsigned)bleSent(), (unsigned)bleFailed()); }
+    if (!strcmp(line, "CRASH")) abort();
+    if (!strcmp(line, "NUMUSB")) { keyboard.press(KEY_NUM_LOCK); delay(30); keyboard.release(KEY_NUM_LOCK); Serial.println("CadDial Num ueber USB"); }
+    if (!strcmp(line, "GRIFF")) bleInfo();
+    if (!strcmp(line, "BT0")) cfg.bt = 0;           // nicht gespeichert
+    if (!strcmp(line, "BT1")) cfg.bt = 1;
+    if (!strcmp(line, "MAUSBT")) { for (int i = 0; i < 200; i++) { bleMove(i < 100 ? 1 : -1, 0); bleTick(millis()); delay(8); } Serial.printf("CadDial Weg gesendet %u fehlt %u\n", (unsigned)bleSent(), (unsigned)bleFailed()); }
     if (!strcmp(line, "WISCH0")) cfg.wisch = 0;     // nicht gespeichert
     if (!strcmp(line, "WISCH1")) cfg.wisch = 1;
     if (!strcmp(line, "KNOPF")) { mode = (mode + 1) % MODE_COUNT; redraw = true; }
@@ -559,6 +586,7 @@ static void handleSerial() {
     if (!strcmp(line, "ZEIT")) { Serial.printf("CadDial laengster Durchlauf %u us\n", (unsigned)slowest); slowest = 0; }
     if (!strcmp(line, "WACH")) Serial.printf("CadDial wach %d\n", prefs.getInt("wach", -1));
 #endif
+    if (!strcmp(line, "BLUETOOTH")) Serial.printf("CadDial Bluetooth %d aktiv %d USB %d gesendet %u fehlt %u sicher %d\n", bleState(), hid.ble, usbHost(), (unsigned)bleSent(), (unsigned)bleFailed(), btSafe);
     if (!strncmp(line, "APP ", 4) || !strncmp(line, "CLAUDE ", 7) || !strcmp(line, "?")) Serial.printf("CadDial " VERSION " %s\n", PROFILES[profile].name);
     else handleEditor(line);
   }
@@ -636,6 +664,8 @@ static void powerOff() {
   uiOff(canvas);
   canvas.pushSprite(0, 0);
   delay(1500);
+  prefs.putInt("btprobe", 0);
+  bleEnd();                             // Funk aus, bevor der Chip schlaeft
   tud_disconnect();
   detachInterrupt(P_ENC_A);
   detachInterrupt(P_ENC_B);
@@ -794,10 +824,48 @@ static void handleTouch(uint32_t now) {
   }
 }
 
+// ---------- USB oder Bluetooth ----------
+// Haengt ein wacher Computer am Kabel, gilt USB. Sonst Bluetooth, sobald ein Computer gekoppelt ist.
+static bool usbHost() {
+#ifdef TEST_AUS
+  if (nurBt) return false;
+#endif
+  return tud_mounted() && !tud_suspended();
+}
+// Stuerzt das Geraet beim Einschalten von Bluetooth ab, bleibt es beim naechsten Start aus.
+// Sonst kaeme man auch zum Aufspielen nicht mehr heran. In den Einstellungen aus und an = neuer Versuch.
+static void linkTick(uint32_t now) {
+  static uint32_t probe = 0;
+  if (now < 4000) return;               // erst muss das Geraet sicher laufen
+  if (probe && now - probe > 15000) { probe = 0; prefs.putInt("btprobe", 0); }
+  static int shown = -1;
+  static uint32_t last = 0;
+  bleTick(now);
+  if (now - last < 100) return;
+  last = now;
+  if (screen != SETUP || !setEdit) {    // erst nach dem Bestaetigen schalten
+    if (cfg.bt && btSafe && bleState() == BLE_OFF) {
+      prefs.putInt("btprobe", 1);
+      probe = now;
+      bleStart();
+    }
+    if (!cfg.bt) btSafe = true;
+    if (!cfg.bt && bleState() != BLE_OFF) { letGo(); hid.ble = false; bleStop(); }
+  }
+  if (!usbHost()) pcSeen = 0;           // ohne Kabel meldet sich das Hilfsprogramm nicht, also keine Pause
+  bool want = !usbHost() && bleState() == BLE_READY;
+  if (want != hid.ble) { letGo(); bleReleaseAll(); hid.ble = want; }
+  int s = usbHost() ? 0 : bleState() == BLE_OFF ? 1 : hid.ble ? 3 : 2;
+  btShow = s == 3 ? 2 : s == 2 ? 1 : 0;
+  s = s * 4 + bleState();
+  if (s != shown) { shown = s; if (screen == MAIN || screen == SETUP) redraw = true; }
+}
+
 void setup() {
   pinMode(P_PWRLED, OUTPUT); digitalWrite(P_PWRLED, LOW);
   pinMode(P_PWR1, OUTPUT);   digitalWrite(P_PWR1, HIGH);
-  pinMode(P_PWR2, OUTPUT);   digitalWrite(P_PWR2, HIGH);
+  // why: bleibt aus. Versorgt ein Akku-Modul ueber die Buchse UART, soll der PC nicht hineinspeisen
+  pinMode(P_PWR2, OUTPUT);   digitalWrite(P_PWR2, LOW);
   pinMode(P_RINGPWR, OUTPUT); digitalWrite(P_RINGPWR, HIGH);
   delay(50);
 
@@ -839,6 +907,9 @@ void setup() {
   encLast = (digitalRead(P_ENC_A) << 1) | digitalRead(P_ENC_B);
   attachInterrupt(P_ENC_A, encIsr, CHANGE);
   attachInterrupt(P_ENC_B, encIsr, CHANGE);
+  esp_reset_reason_t why = esp_reset_reason();     // Kabel ab oder neu aufgespielt zaehlt nicht als Absturz
+  bool crash = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT || why == ESP_RST_WDT || why == ESP_RST_BROWNOUT;
+  btSafe = !(crash && prefs.getInt("btprobe", 0));
   used();
 }
 
@@ -853,6 +924,7 @@ void loop() {
   handleKnob(now);
   handleTouch(now);
   handleSerial();
+  linkTick(millis());
   burstTick(millis());
   static bool wasPaused = false;
   if (paused() != wasPaused) {

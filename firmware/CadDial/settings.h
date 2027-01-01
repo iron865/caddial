@@ -18,9 +18,10 @@ struct Settings {
   int nur   = 1;    // Hauptbild wirkt nur, wenn das Programm am PC vorne ist
   int hint  = 1;    // Lichtring blinkt, wenn Claude wartet oder fertig ist
   int rechner = 0;  // 0 = auto (sagt das Hilfsprogramm), 1 = Windows oder Linux, 2 = Mac
+  int bt    = 1;    // Bluetooth, wird benutzt, wenn kein Computer am USB-Kabel haengt
   int tast  = 0;    // Tastatur des Computers: 0 = auto, sonst Nummer aus LAYOUTS
 };
-enum { S_TEMPO, S_BEWEG, S_ZOOM, S_DREH, S_SCHIEB, S_WISCH, S_DIR, S_HELL, S_BILD, S_AUTO, S_NUR, S_HINT, S_RECH, S_TAST, S_BACK, S_COUNT };
+enum { S_TEMPO, S_BEWEG, S_ZOOM, S_DREH, S_SCHIEB, S_WISCH, S_DIR, S_HELL, S_BILD, S_AUTO, S_NUR, S_HINT, S_RECH, S_TAST, S_BT, S_BACK, S_COUNT };
 
 // Eingestellte Sprache der Tastatur am Computer, Kuerzel wie beim Hilfsprogramm
 struct Layout { const char* code; const char* name; };
@@ -50,6 +51,7 @@ static const SetRow SET_ROWS[S_BACK] = {
   {"Claude blinkt", "hint", &Settings::hint, 0, 1},
   {"Computer",   "rech",  &Settings::rechner, 0, 2},
   {"Tastatur",   "tast",  &Settings::tast,  0, LAYOUT_COUNT},
+  {"Bluetooth",  "bt",    &Settings::bt,    0, 1},
 };
 
 static int setLimit(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -65,7 +67,7 @@ static void setText(const Settings& s, int row, char* out, size_t n) {
   switch (row) {
     case S_DIR:  snprintf(out, n, "%s", s.dir ? "umgekehrt" : "normal"); break;
     case S_BILD: snprintf(out, n, "%d Grad", s.bild * 90); break;
-    case S_WISCH: case S_AUTO: case S_NUR: case S_HINT: snprintf(out, n, "%s", s.*SET_ROWS[row].val ? "an" : "aus"); break;
+    case S_WISCH: case S_AUTO: case S_NUR: case S_HINT: case S_BT: snprintf(out, n, "%s", s.*SET_ROWS[row].val ? "an" : "aus"); break;
     case S_RECH: snprintf(out, n, "%s", s.rechner == 2 ? "Mac" : s.rechner ? "PC" : "auto"); break;
     case S_TAST: snprintf(out, n, "%s", s.tast ? LAYOUTS[s.tast - 1].name : "auto"); break;
     default:     snprintf(out, n, "%d", s.*SET_ROWS[row].val);

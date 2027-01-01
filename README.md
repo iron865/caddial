@@ -2,9 +2,18 @@
 
 # CadDial
 
-Macht aus dem **Elecrow CrowPanel 1.46" ESP32 Rotary Display** einen Drehregler für CAD- und Grafikprogramme. Das Gerät meldet sich per USB als Maus und Tastatur an, am Computer ist kein Treiber nötig.
+Macht aus dem **Elecrow CrowPanel 1.46" ESP32 Rotary Display** einen Drehregler für CAD- und Grafikprogramme. Das Gerät meldet sich per USB oder Bluetooth als Maus und Tastatur an, am Computer ist kein Treiber nötig.
 
 Belegt sind SolidCraft, alle 18 ArtCraft-Programme, Fusion, FreeCAD, Onshape und Tinkercad: [alle Tasten](TASTEN.md).
+
+## Zwei Versionen
+
+| | Strom und Verbindung | Anleitung |
+|---|---|---|
+| **Version 1** | USB-Kabel | diese Seite, dazu das [Gehäuse mit USB-C-Buchse](gehaeuse/version-1/) |
+| **Version 2** | Akku und Bluetooth, ohne Kabel | [eigene Anleitung mit Schaltplan und Druckdateien](gehaeuse/version-2/) |
+
+Die Software ist für beide dieselbe. Installieren und Bedienung stehen hier.
 
 ## Installieren
 
@@ -47,6 +56,16 @@ CadDial meldet sich als normale Maus und Tastatur an. Zoom, Drehen, Tasten und E
 Ohne Hilfsprogramm stellst du **Mac** und eine andere **Tastatur-Sprache** einmal am Gerät ein: Einstellungen → Computer und Tastatur.
 
 Am echten Gerät ausprobiert ist bisher Linux mit GNOME und AMD-Karte. Unter Windows und macOS besteht das Hilfsprogramm die automatische Prüfung auf echten Rechnern, aber ohne angeschlossenes CadDial und ohne Grafikkarte. KDE und Sway liefen in einer nachgebauten Umgebung, Hyprland noch gar nicht. Klappt etwas nicht, schreib bitte ein [Issue](https://github.com/iron865/caddial/issues).
+
+## Bluetooth
+
+Ab Version 1.14.0 geht CadDial auch ohne USB-Verbindung, es braucht dann nur Strom, zum Beispiel aus einem USB-Netzteil oder dem [Akku der Version 2](gehaeuse/version-2/).
+
+1. Kabel vom Computer abziehen und CadDial anders mit Strom versorgen. Unten im Display steht „BT wartet“.
+2. Am Computer in den Bluetooth-Einstellungen „CadDial“ koppeln. Ein Code ist nicht nötig.
+3. Steht unten in Blau „Bluetooth“, ist es verbunden. Danach verbindet es sich von selbst.
+
+Steckt das Kabel an einem Computer, geht alles über USB. Maus, Ring, Touchscreen und alle Tasten gehen auch über Bluetooth. Automatisches Umschalten, Auto-Pause, Claude-Anzeige, PC-Anzeige und der Tasten-Editor brauchen das USB-Kabel. Getestet ist Bluetooth bisher nur mit Linux. [Genaue Schritte für Windows, Mac und Linux](gehaeuse/version-2/README.md#8-mit-bluetooth-verbinden)
 
 ## Automatisch umschalten (freiwillig)
 
@@ -172,6 +191,7 @@ Knopf lang drücken und nach oben auf „Einstellungen“ drehen. Drücken öffn
 | Claude blinkt | an oder aus |
 | Computer | auto, PC oder Mac. Am Mac schickt CadDial Cmd statt Strg. |
 | Tastatur | auto oder eine von 11 Sprachen, damit Y, Z und Sonderzeichen stimmen |
+| Bluetooth | an oder aus. Wird nur benutzt, wenn kein Computer am USB-Kabel hängt. |
 
 <img src="docs/img/einstellungen.png" width="240" alt="Einstellungsmenü"> <img src="docs/img/helligkeit.png" width="240" alt="Helligkeit ändern">
 
@@ -183,9 +203,11 @@ Knopf lang drücken, ganz nach oben auf „Ausschalten“ drehen und drücken. D
 
 ## Gehäuse zum Drucken
 
-[![Tischgehäuse](gehaeuse/vorschau.png)](gehaeuse/)
+| [Version 1: mit Kabel](gehaeuse/version-1/) | [Version 2: mit Akku und Bluetooth](gehaeuse/version-2/) |
+|---|---|
+| [![Gehäuse mit USB-C-Buchse](gehaeuse/version-1/vorschau.png)](gehaeuse/version-1/) | [![Gehäuse mit Akku](gehaeuse/version-2/vorschau.png)](gehaeuse/version-2/) |
 
-Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bauanleitung](gehaeuse/). Es ist noch ein Entwurf und wurde noch nicht gedruckt.
+Druckdateien als 3MF, STL und STEP mit Bauanleitung, [beide im Vergleich](gehaeuse/). Beide sind noch Entwürfe und wurden noch nicht gedruckt.
 
 ## Hilfe
 
@@ -202,6 +224,7 @@ Schräges Tischgehäuse mit USB-C-Buchse als STEP, STL und 3MF: [Dateien und Bau
 | Claude-Anzeige bleibt auf „Bereit“ | Claude Code neu starten. Es muss schon einmal gelaufen sein, bevor du das Hilfsprogramm einrichtest. |
 | Zeiger landet nach dem Drehen versetzt | In Windows die „Zeigerbeschleunigung“ ausschalten |
 | Y und Z oder Zeichen vertauscht | Einstellungen → Tastatur auf die Sprache stellen, die am Computer eingestellt ist |
+| Bluetooth verbindet nicht | Einstellungen → Bluetooth muss an sein, und kein Computer darf am USB-Kabel hängen. Sonst CadDial am Computer entfernen und neu koppeln. |
 | Am Mac tun die Tasten nichts | Einstellungen → Computer auf „Mac“ |
 | Zurück zur alten Software | Sicherung aufspielen: `esptool --chip esp32s3 write-flash 0x0 backup_….bin`. Elecrows Software gibt es [hier](https://github.com/Elecrow-RD/CrowPanel-1.46inch-HMI-ESP32-Rotary-Display). |
 

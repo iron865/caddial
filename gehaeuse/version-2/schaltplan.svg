@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 50 960 545" font-family="DejaVu Sans, Segoe UI, Arial, sans-serif" role="img">
+<title>Schaltplan: Akku, Lademodul und CrowPanel</title>
+<desc>Das Lademodul bekommt Strom vom Netzteil über USB-C, lädt den Akku an der weißen Akkubuchse und gibt an der grünen Klemme 5 Volt an die Buchse UART des CrowPanels ab.</desc>
+<rect width="960" height="600" fill="#ffffff"/>
+<g stroke-width="2" fill="#f4f6f8" stroke="#5b6672">
+<rect x="30" y="120" width="170" height="90" rx="10"/>
+<rect x="330" y="70" width="250" height="230" rx="10"/>
+<rect x="330" y="420" width="250" height="120" rx="10"/>
+<rect x="710" y="70" width="220" height="330" rx="10"/>
+<rect x="710" y="470" width="220" height="70" rx="10" stroke-dasharray="7 5"/>
+</g>
+<g font-size="19" font-weight="700" fill="#1a2027" text-anchor="middle">
+<text x="115" y="158">USB-C-Netzteil</text><text x="455" y="102">Lademodul</text><text x="455" y="475">Akku 3,7 V</text><text x="820" y="102">CrowPanel</text><text x="820" y="501">Computer</text>
+</g>
+<g font-size="15" fill="#4a545f" text-anchor="middle">
+<text x="115" y="184">5 V, nur zum Laden</text><text x="455" y="124">Adafruit 6106</text><text x="455" y="500">1100 mAh, mit Schutzschaltung</text><text x="820" y="124">Rückseite</text><text x="820" y="524">nur wenn du USB willst</text>
+</g>
+<g stroke="#5b6672" stroke-width="1.5">
+<rect x="330" y="148" width="74" height="34" fill="#c9ced4"/>
+<rect x="506" y="140" width="74" height="76" fill="#57a06f"/>
+<rect x="410" y="252" width="90" height="48" fill="#efece3"/>
+<rect x="710" y="142" width="116" height="136" fill="#efece3"/>
+<rect x="710" y="304" width="116" height="28" fill="#efece3"/>
+<rect x="710" y="352" width="116" height="28" fill="#c9ced4"/>
+</g>
+<g font-size="15" fill="#1a2027">
+<text x="367" y="170" text-anchor="middle">USB-C</text>
+<text x="518" y="164" fill="#fff" font-weight="700">+ 5 V</text><text x="518" y="204" fill="#fff" font-weight="700">− GND</text>
+<text x="543" y="236" text-anchor="middle" fill="#4a545f">Klemme</text>
+<text x="428" y="283" font-size="20" font-weight="700">−</text><text x="471" y="283" font-size="20" font-weight="700">+</text>
+<text x="399" y="281" text-anchor="end" fill="#4a545f">BATT</text>
+<text x="720" y="166">Pin 1: RXD</text><text x="720" y="198">Pin 2: TXD</text><text x="720" y="230" font-weight="700">Pin 3: 5 V</text><text x="720" y="262" font-weight="700">Pin 4: GND</text>
+<text x="836" y="215" fill="#4a545f">UART</text><text x="720" y="323">I2C</text><text x="836" y="323" fill="#4a545f">bleibt leer</text><text x="720" y="371">USB</text>
+</g>
+<g fill="none" stroke-width="6" stroke-linecap="round">
+<path d="M200 165H330" stroke="#8a949e"/>
+<path d="M580 159H660V225H710" stroke="#d8322a"/>
+<path d="M580 199H630V257H710" stroke="#1a1a1a"/>
+<path d="M434 300V420" stroke="#1a1a1a"/>
+<path d="M477 300V420" stroke="#d8322a"/>
+<path d="M710 366H650V505H710" stroke="#8a949e" stroke-dasharray="12 9"/>
+</g>
+<g fill="none" stroke="#a9b2bb" stroke-width="4" stroke-linecap="round"><path d="M710 161H684"/><path d="M710 193H684"/></g>
+<g font-size="14" fill="#4a545f"><text x="645" y="112" text-anchor="middle">Pin 1 und 2</text><text x="645" y="131" text-anchor="middle">isolieren</text>
+<text x="424" y="366" text-anchor="end">schwarz, Minus</text><text x="488" y="366">rot, Plus</text></g>
+<g font-size="15" fill="#1a2027"><text x="30" y="575">Rot = Plus, Schwarz = Minus. Die Farben deiner Kabel können anders sein: immer mit dem Multimeter nachmessen.</text></g>
+</svg>
