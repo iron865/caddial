@@ -40,7 +40,7 @@ Werkzeug: kleiner Schlitz- und Kreuzschraubendreher, 2-mm-Innensechskant, Messer
 
 ## 3. Software aufspielen
 
-Bluetooth geht ab **CadDial 1.14.0**. Spiel sie auf, bevor du etwas anschließt: am einfachsten über die [Installationsseite](https://iron865.github.io/caddial/). Danach sind die Knöpfe BOOT und RESET nur noch bei offenem Gehäuse erreichbar.
+Nimm **CadDial 1.15.0** oder neuer. Spiel sie auf, bevor du etwas anschließt: am einfachsten über die [Installationsseite](https://iron865.github.io/caddial/). Danach sind die Knöpfe BOOT und RESET nur noch bei offenem Gehäuse erreichbar.
 
 Ältere Fassungen sind für den Akku-Umbau nicht geeignet: Erst ab 1.14.0 bleibt der 5-V-Ausgang der Buchse UART ausgeschaltet, damit der Computer über das USB-Kabel keinen Strom in das Lademodul drückt.
 
@@ -115,15 +115,22 @@ Steht unten in Blau „**Bluetooth**“, ist CadDial verbunden. Beim nächsten E
 
 ### Was über Bluetooth geht
 
-| | Bluetooth | USB |
-|---|---|---|
-| Zoom, Drehen, Schieben, Bewegen, Kippen | ja | ja |
-| Alle Tasten am Rand, auch eigene | ja | ja |
-| Von selbst zum Programm wechseln, Auto-Pause | nein | ja, mit Hilfsprogramm |
-| Claude-Anzeige, Projekte, PC-Anzeige | nein | ja, mit Hilfsprogramm |
-| Tasten-Editor und Aktualisieren | nein | ja |
+| | Bluetooth mit Linux | Bluetooth mit Windows oder Mac | USB |
+|---|---|---|---|
+| Zoom, Drehen, Schieben, Bewegen, Kippen | ja | ja | ja |
+| Alle Tasten am Rand, auch eigene | ja | ja | ja |
+| **Auto-Pause**, von selbst zum Programm wechseln | ja, mit Hilfsprogramm | nein | ja, mit Hilfsprogramm |
+| Claude-Anzeige, Projekte, PC-Anzeige | ja, mit Hilfsprogramm | nein | ja, mit Hilfsprogramm |
+| Tasten-Editor | ja, über „CadDial Tasten“ im Startmenü | nein | ja |
+| CadDial aktualisieren | nein | nein | ja |
 
-Das Programm wählst du über Bluetooth von Hand: Knopf lang drücken, drehen, drücken. Am Mac stellst du einmal Einstellungen → Computer auf „Mac“. **Ohne Auto-Pause wirkt CadDial in jedem Fenster**, auch im Browser.
+Das **Hilfsprogramm** richtest du unter Linux einmal mit diesem Befehl ein. Hast du schon eine ältere Fassung, führ ihn noch einmal aus:
+
+```
+curl -fsSL https://iron865.github.io/caddial/auto/install.sh | bash
+```
+
+Unter Windows und Mac wählst du das Programm über Bluetooth von Hand: Knopf lang drücken, drehen, drücken. Am Mac stellst du einmal Einstellungen → Computer auf „Mac“. **Ohne Auto-Pause wirkt CadDial in jedem Fenster**, auch im Browser.
 
 ### Strom sparen
 
@@ -134,7 +141,8 @@ Das Programm wählst du über Bluetooth von Hand: Knopf lang drücken, drehen, d
 | Problem | Lösung |
 |---|---|
 | CadDial taucht in der Bluetooth-Liste nicht auf | Einstellungen → Bluetooth muss „an“ sein. Ist schon ein anderer Computer verbunden, trenne ihn zuerst. |
-| Verbunden, aber nichts passiert | Steckt noch ein USB-Kabel am Computer? Dann geht alles über USB. |
+| Verbunden, aber nichts passiert | Steckt noch ein USB-Kabel am Computer? Dann geht alles über USB. Steht „Pause“ im Display, ist das gewählte Programm nicht vorne. |
+| Keine Auto-Pause | Geht über Bluetooth nur unter Linux. Das Hilfsprogramm mit dem Befehl oben aktualisieren. |
 | Nach dem Aktualisieren verbindet es sich nicht mehr | CadDial in den Bluetooth-Einstellungen des Computers entfernen und neu koppeln |
 | In den Einstellungen steht „Fehler: aus und an“ | Bluetooth ist beim Start abgestürzt und wurde zur Sicherheit ausgelassen. Die Zeile Bluetooth auf „aus“ stellen, drücken, dann wieder auf „an“. |
 | Display bleibt mit Akku dunkel | Akku laden. Danach Klemme und Pin 3 und 4 nachmessen. |

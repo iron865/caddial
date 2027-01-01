@@ -52,7 +52,7 @@
 
 // ---------- Einstellungen ----------
 // Tempo, Drehrichtung, Helligkeit und Bildlage stehen im Menue am Geraet (settings.h).
-#define VERSION "1.14.0"
+#define VERSION "1.15.0"
 static constexpr int KNOB_STEP  = 24;    // Mausweg pro Raste bei Tempo 5
 static constexpr int SWIPE_GAIN = 2;     // Mausweg pro Pixel bei Tempo 5
 static constexpr int SCROLL_PX  = 22;    // Wischweg pro Radschritt beim Rollen
@@ -388,6 +388,7 @@ static void hintTick(uint32_t now) {
 
 // ---------- Tasten-Editor am PC ----------
 // Befehle und Antworten mit Tabulator getrennt, jede Antwort endet mit OK, ENDE oder FEHLER.
+static Stream* io = &Serial;             // dorthin gehen die Antworten: USB-Kabel oder Bluetooth
 static bool handleEditor(char* line) {
   char* f[8] = {line};
   int n = 1;
@@ -395,25 +396,25 @@ static bool handleEditor(char* line) {
   auto num = [&](int i) { return i < n && *f[i] ? atoi(f[i]) : -1; };
   if (!strcmp(f[0], "PROGRAMME")) {
     for (auto& p : PROFILES)
-      Serial.printf("P\t%s\t%06X\t%d\t%u\n", p.name, (unsigned)p.rgb, p.pages, (unsigned)own[&p - PROFILES].size());
-    Serial.printf("ENDE\n");
+      io->printf("P\t%s\t%06X\t%d\t%u\n", p.name, (unsigned)p.rgb, p.pages, (unsigned)own[&p - PROFILES].size());
+    io->printf("ENDE\n");
     return true;
   }
   if (!strcmp(f[0], "VORN")) {          // VORN <Programm, - = keins davon, ? = nicht erkennbar>
-    if (n != 2 || !*f[1]) { Serial.printf("FEHLER\tAngaben ungueltig\n"); return true; }
+    if (n != 2 || !*f[1]) { io->printf("FEHLER\tAngaben ungueltig\n"); return true; }
     front = !strcmp(f[1], "?") ? -2 : profileByName(f[1]);
-    Serial.printf("OK\n");
+    io->printf("OK\n");
     return true;
   }
   if (!strcmp(f[0], "SYSTEM")) {        // SYSTEM <pc|mac> <Tastatur, - = unbekannt>
     int m = n != 3 ? -1 : !strcmp(f[1], "mac") ? 1 : !strcmp(f[1], "pc") ? 0 : -1;
-    if (m < 0) { Serial.printf("FEHLER\tAngaben ungueltig\n"); return true; }
+    if (m < 0) { io->printf("FEHLER\tAngaben ungueltig\n"); return true; }
     int k = layoutByCode(f[2]);
     if (m != toldMac) { toldMac = m; prefs.putInt("smac", m); }
     if (k && k != toldLayout) { toldLayout = k; prefs.putInt("skb", k); }
     applySystem();
     if (screen == SETUP) redraw = true;
-    Serial.printf("OK\n");
+    io->printf("OK\n");
     return true;
   }
   if (!strcmp(f[0], "PC?") || !strcmp(f[0], "PC")) {         // Antwort: OK und ob die Anzeige zu sehen ist
@@ -422,41 +423,41 @@ static bool handleEditor(char* line) {
       for (int i = 0; i < 3; i++) v[i] = i + 1 < n && !strcmp(f[i + 1], "-1") ? -1 : num(i + 1) < 0 ? 999 : num(i + 1);
       const char* t[3] = {f[5], f[6], f[7]};
       uint32_t old = pcRing(pcStand, millis());
-      if (n != 8 || !pcStand.setze(v, f[4], t, millis())) { Serial.printf("FEHLER\tAngaben ungueltig\n"); return true; }
+      if (n != 8 || !pcStand.setze(v, f[4], t, millis())) { io->printf("FEHLER\tAngaben ungueltig\n"); return true; }
       if (screen == PC) {
         used();                         // bleibt hell, solange der PC laeuft
         redraw = true;
         if (pcRing(pcStand, millis()) != old) showRing();
       }
     }
-    Serial.printf("OK\t%d\n", screen == PC);
+    io->printf("OK\t%d\n", screen == PC);
     return true;
   }
   if (!strcmp(f[0], "PROJEKTE") || !strcmp(f[0], "PROJEKT")) {
     bool ok = f[0][7] ? n == 3 && projekte.beginn(num(1), f[2]) : n == 5 && projekte.zeile(num(1), f[2], f[3], f[4]);
     if (projekte.offen && projekte.erwartet < 0) redraw = true;
-    Serial.printf(ok ? "OK\n" : "FEHLER\tAngaben ungueltig\n");
+    io->printf(ok ? "OK\n" : "FEHLER\tAngaben ungueltig\n");
     return true;
   }
   bool list = !strcmp(f[0], "TASTEN"), set = !strcmp(f[0], "SETZE"), back = !strcmp(f[0], "ZURUECK"), show = !strcmp(f[0], "ZEIGE");
   if (!list && !set && !back && !show) return false;
   int p = n > 1 ? profileByName(f[1]) : -1;
-  if (p < 0) { Serial.printf("FEHLER\tProgramm unbekannt\n"); return true; }
+  if (p < 0) { io->printf("FEHLER\tProgramm unbekannt\n"); return true; }
   const Profile& pr = PROFILES[p];
   if (list) {
     for (int s = 0; s < pr.pages; s++) {
-      Serial.printf("S\t%d\t%s\n", s, pr.page[s].name);
+      io->printf("S\t%d\t%s\n", s, pr.page[s].name);
       for (int i = 0; i < 6; i++) {
         Action a = keyAt(p, s, i);
-        Serial.printf("T\t%d\t%d\t%d\t%d\t%d\t%s\t%s\n", s, i, ownFind(p, s, i) ? 1 : 0, a.mod, a.key, a.label, a.text ? a.text : "");
+        io->printf("T\t%d\t%d\t%d\t%d\t%d\t%s\t%s\n", s, i, ownFind(p, s, i) ? 1 : 0, a.mod, a.key, a.label, a.text ? a.text : "");
       }
     }
-    Serial.printf("ENDE\n");
+    io->printf("ENDE\n");
     return true;
   }
   if (show) {                           // Seite am Geraet zeigen, waehrend sie bearbeitet wird
     int s = num(2);
-    if (s < 0 || s >= pr.pages || screen == SETUP || touching || drag.active()) { Serial.printf("FEHLER\tgerade nicht moeglich\n"); return true; }
+    if (s < 0 || s >= pr.pages || screen == SETUP || touching || drag.active()) { io->printf("FEHLER\tgerade nicht moeglich\n"); return true; }
     letGo();
     screen = MAIN;
     pending = -1;
@@ -464,7 +465,7 @@ static bool handleEditor(char* line) {
     page = s;
     used();
     showRing();
-    Serial.printf("OK\n");
+    io->printf("OK\n");
     return true;
   }
   auto old = own[p];
@@ -473,9 +474,9 @@ static bool handleEditor(char* line) {
   else if (n == 2) ownClear(p);
   else if (n == 4) ownClear(p, num(2) < 0 ? 99 : num(2), num(3));
   else ok = false;
-  if (!ok) Serial.printf("FEHLER\tAngaben ungueltig\n");
-  else if (!saveKeys(p)) { own[p] = old; Serial.printf("FEHLER\tSpeicher voll\n"); }
-  else Serial.printf("OK\n");
+  if (!ok) io->printf("FEHLER\tAngaben ungueltig\n");
+  else if (!saveKeys(p)) { own[p] = old; io->printf("FEHLER\tSpeicher voll\n"); }
+  else io->printf("OK\n");
   redraw = true;
   return true;
 }
@@ -529,67 +530,79 @@ static uint32_t slowest = 0;
 static bool usbHost();
 #ifdef TEST_AUS
 static bool nurBt = false;              // tut so, als haenge kein Computer am Kabel
+static unsigned usbWeg = 0;             // USB ist bis dahin wirklich abgemeldet
 #endif
-static void handleSerial() {
-  static char line[128];
-  static size_t len = 0;
-  while (Serial.available()) {
-    char c = Serial.read();
+struct LineIn {                          // sammelt Zeichen, bis eine Zeile fertig ist
+  char line[128];
+  size_t len = 0;
+  bool add(char c) {
     if (c != '\n') {
       if (len < sizeof(line)) line[len] = c;
       len++;                            // zu lange Zeilen zaehlen weiter und fallen unten raus
-      continue;
+      return false;
     }
     bool ok = len < sizeof(line);
     if (ok) line[len] = 0;
     len = 0;
-    if (!ok) continue;
-    pcSeen = millis() ? millis() : 1;
-    if (!strncmp(line, "APP ", 4) && cfg.autom)
-      for (int i = 0; i < PROFILE_COUNT; i++) if (!strcmp(line + 4, PROFILES[i].name)) pending = i;
-    if (!strncmp(line, "CLAUDE ", 7)) {
-      char old = claudeNow(claude, millis());
-      if (claudeParse(line, claude, millis())) {
-        if (screen == CLAUDE) {
-          if (claude.code != old) {
-            used();
-            if (claude.code == 'Q') projekte.offen = false;  // Claude braucht dich
-          }
-          if (!projekte.offen) redraw = true;
-        } else if (claude.code != old && cfg.hint) {
-          if (claude.code == 'Q') hintStart('Q');
-          if (claude.code == 'F' && (claudeWorks(old) || old == 'Q') && claude.sek >= 15) hintStart('F');   // nicht bei jeder kurzen Antwort
+    return ok;
+  }
+};
+static void handleLine(char* line) {
+  pcSeen = millis() ? millis() : 1;
+  if (!strncmp(line, "APP ", 4) && cfg.autom)
+    for (int i = 0; i < PROFILE_COUNT; i++) if (!strcmp(line + 4, PROFILES[i].name)) pending = i;
+  if (!strncmp(line, "CLAUDE ", 7)) {
+    char old = claudeNow(claude, millis());
+    if (claudeParse(line, claude, millis())) {
+      if (screen == CLAUDE) {
+        if (claude.code != old) {
+          used();
+          if (claude.code == 'Q') projekte.offen = false;  // Claude braucht dich
         }
+        if (!projekte.offen) redraw = true;
+      } else if (claude.code != old && cfg.hint) {
+        if (claude.code == 'Q') hintStart('Q');
+        if (claude.code == 'F' && (claudeWorks(old) || old == 'Q') && claude.sek >= 15) hintStart('F');   // nicht bei jeder kurzen Antwort
       }
     }
-#ifdef TEST_AUS
-    if (!strcmp(line, "3X")) { static Burst t; for (int i = 0; i < 3; i++) burst(t, millis()); Serial.printf("CadDial Anzeige %d Modus %d Seite %d\n", screen, mode, page); }
-    if (!strcmp(line, "5X")) { for (int i = 0; i < 5; i++) burst(byKnob, millis()); Serial.printf("CadDial Anzeige %d\n", screen); }
-    if (!strcmp(line, "RAM")) Serial.printf("CadDial frei %u kleinster %u\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
-    if (sscanf(line, "TIPP %d %d %d", &simX, &simY, &simDx) == 3) simAt = millis();
-    if (!strcmp(line, "STAND")) { Serial.printf("CadDial Anzeige %d Modus %d Seite %d Maus %u Klicks %u Wischen %d offen %d vorne %d Pause %d Zug %d,%d Taste %d\n", screen, mode, page, (unsigned)hid.moved, (unsigned)hid.clicks, cfg.wisch, offen, front, paused(), hid.sumX, hid.sumY, hid.btn); simAt = 0; }
-    if (!strncmp(line, "RAST ", 5)) encCount = encCount + 4 * atoi(line + 5);
-    if (!strncmp(line, "PROG ", 5)) { pending = -1; setProfile(profileByName(line + 5)); }
-    if (!strcmp(line, "OFFEN")) offen = true;
-    if (!strcmp(line, "NURBT")) nurBt = true;
-    if (!strcmp(line, "NUMBT"))  { bleKeyDown(KEY_NUM_LOCK, hid.map); delay(30); bleKeyUp(KEY_NUM_LOCK, hid.map); Serial.printf("CadDial Num ueber Bluetooth, gesendet %u fehlt %u\n", (unsigned)bleSent(), (unsigned)bleFailed()); }
-    if (!strcmp(line, "CRASH")) abort();
-    if (!strcmp(line, "NUMUSB")) { keyboard.press(KEY_NUM_LOCK); delay(30); keyboard.release(KEY_NUM_LOCK); Serial.println("CadDial Num ueber USB"); }
-    if (!strcmp(line, "GRIFF")) bleInfo();
-    if (!strcmp(line, "BT0")) cfg.bt = 0;           // nicht gespeichert
-    if (!strcmp(line, "BT1")) cfg.bt = 1;
-    if (!strcmp(line, "MAUSBT")) { for (int i = 0; i < 200; i++) { bleMove(i < 100 ? 1 : -1, 0); bleTick(millis()); delay(8); } Serial.printf("CadDial Weg gesendet %u fehlt %u\n", (unsigned)bleSent(), (unsigned)bleFailed()); }
-    if (!strcmp(line, "WISCH0")) cfg.wisch = 0;     // nicht gespeichert
-    if (!strcmp(line, "WISCH1")) cfg.wisch = 1;
-    if (!strcmp(line, "KNOPF")) { mode = (mode + 1) % MODE_COUNT; redraw = true; }
-    if (!strcmp(line, "AUS")) powerOff();
-    if (!strcmp(line, "ZEIT")) { Serial.printf("CadDial laengster Durchlauf %u us\n", (unsigned)slowest); slowest = 0; }
-    if (!strcmp(line, "WACH")) Serial.printf("CadDial wach %d\n", prefs.getInt("wach", -1));
-#endif
-    if (!strcmp(line, "BLUETOOTH")) Serial.printf("CadDial Bluetooth %d aktiv %d USB %d gesendet %u fehlt %u sicher %d\n", bleState(), hid.ble, usbHost(), (unsigned)bleSent(), (unsigned)bleFailed(), btSafe);
-    if (!strncmp(line, "APP ", 4) || !strncmp(line, "CLAUDE ", 7) || !strcmp(line, "?")) Serial.printf("CadDial " VERSION " %s\n", PROFILES[profile].name);
-    else handleEditor(line);
   }
+#ifdef TEST_AUS
+  if (!strcmp(line, "3X")) { static Burst t; for (int i = 0; i < 3; i++) burst(t, millis()); io->printf("CadDial Anzeige %d Modus %d Seite %d\n", screen, mode, page); }
+  if (!strcmp(line, "5X")) { for (int i = 0; i < 5; i++) burst(byKnob, millis()); io->printf("CadDial Anzeige %d\n", screen); }
+  if (!strcmp(line, "RAM")) io->printf("CadDial frei %u kleinster %u\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
+  if (sscanf(line, "TIPP %d %d %d", &simX, &simY, &simDx) == 3) simAt = millis();
+  if (!strcmp(line, "STAND")) { io->printf("CadDial Anzeige %d Modus %d Seite %d Maus %u Klicks %u Wischen %d offen %d vorne %d Pause %d Zug %d,%d Taste %d\n", screen, mode, page, (unsigned)hid.moved, (unsigned)hid.clicks, cfg.wisch, offen, front, paused(), hid.sumX, hid.sumY, hid.btn); simAt = 0; }
+  if (!strncmp(line, "RAST ", 5)) encCount = encCount + 4 * atoi(line + 5);
+  if (!strncmp(line, "PROG ", 5)) { pending = -1; setProfile(profileByName(line + 5)); }
+  if (!strcmp(line, "OFFEN")) offen = true;
+  if (!strcmp(line, "NURBT")) nurBt = true;
+  if (sscanf(line, "USBWEG %u", &usbWeg) == 1) { usbWeg = millis() + usbWeg * 1000; io->println("CadDial USB ab"); io->flush(); delay(200); tud_disconnect(); }
+  if (!strcmp(line, "NUMBT"))  { bleKeyDown(KEY_NUM_LOCK, hid.map); delay(30); bleKeyUp(KEY_NUM_LOCK, hid.map); io->printf("CadDial Num ueber Bluetooth, gesendet %u fehlt %u\n", (unsigned)bleSent(), (unsigned)bleFailed()); }
+  if (!strcmp(line, "CRASH")) abort();
+  if (!strcmp(line, "NUMUSB")) { keyboard.press(KEY_NUM_LOCK); delay(30); keyboard.release(KEY_NUM_LOCK); io->println("CadDial Num ueber USB"); }
+  if (!strcmp(line, "GRIFF")) bleInfo();
+  if (!strcmp(line, "BT0")) cfg.bt = 0;           // nicht gespeichert
+  if (!strcmp(line, "BT1")) cfg.bt = 1;
+  if (!strcmp(line, "MAUSBT")) { for (int i = 0; i < 200; i++) { bleMove(i < 100 ? 1 : -1, 0); bleTick(millis()); delay(8); } io->printf("CadDial Weg gesendet %u fehlt %u\n", (unsigned)bleSent(), (unsigned)bleFailed()); }
+  if (!strcmp(line, "WISCH0")) cfg.wisch = 0;     // nicht gespeichert
+  if (!strcmp(line, "WISCH1")) cfg.wisch = 1;
+  if (!strcmp(line, "KNOPF")) { mode = (mode + 1) % MODE_COUNT; redraw = true; }
+  if (!strcmp(line, "AUS")) powerOff();
+  if (!strcmp(line, "ZEIT")) { io->printf("CadDial laengster Durchlauf %u us\n", (unsigned)slowest); slowest = 0; }
+  if (!strcmp(line, "WACH")) io->printf("CadDial wach %d\n", prefs.getInt("wach", -1));
+#endif
+  if (!strcmp(line, "BLUETOOTH")) io->printf("CadDial Bluetooth %d aktiv %d USB %d gesendet %u fehlt %u sicher %d\n", bleState(), hid.ble, usbHost(), (unsigned)bleSent(), (unsigned)bleFailed(), btSafe);
+  if (!strncmp(line, "APP ", 4) || !strncmp(line, "CLAUDE ", 7) || !strcmp(line, "?")) io->printf("CadDial " VERSION " %s\n", PROFILES[profile].name);
+  else handleEditor(line);
+}
+static void handleSerial() {
+  static LineIn usb, funk;
+  while (Serial.available()) if (usb.add(Serial.read())) handleLine(usb.line);
+  // Haengt ein Computer am Kabel, gilt nur der: Ueber Bluetooth koennte ein anderer verbunden sein
+  if (usbHost() || bleState() != BLE_READY) { bleText.drop(); funk.len = 0; }
+  io = &bleText;
+  while (bleText.available()) if (funk.add(bleText.read())) { handleLine(funk.line); bleText.flush(); }
+  io = &Serial;
   // Nie mitten in einer Bewegung oder im Menue umschalten
   if (pending >= 0 && screen == MAIN && !touching && !drag.active() && !wheelMod) {
     setProfile(pending);
@@ -847,12 +860,16 @@ static void linkTick(uint32_t now) {
     if (cfg.bt && btSafe && bleState() == BLE_OFF) {
       prefs.putInt("btprobe", 1);
       probe = now;
-      bleStart();
+      bool neu = prefs.getInt("btdb", 1) != BLE_DB;
+      bleStart(neu);
+      if (neu) prefs.putInt("btdb", BLE_DB);
     }
     if (!cfg.bt) btSafe = true;
     if (!cfg.bt && bleState() != BLE_OFF) { letGo(); hid.ble = false; bleStop(); }
   }
-  if (!usbHost()) pcSeen = 0;           // ohne Kabel meldet sich das Hilfsprogramm nicht, also keine Pause
+  static int source = -1;
+  int src = usbHost() ? 1 : bleState() == BLE_READY ? 2 : 0;
+  if (src != source) { source = src; pcSeen = 0; front = -2; }               // anderer Weg, vielleicht anderer Computer: neu melden lassen
   bool want = !usbHost() && bleState() == BLE_READY;
   if (want != hid.ble) { letGo(); bleReleaseAll(); hid.ble = want; }
   int s = usbHost() ? 0 : bleState() == BLE_OFF ? 1 : hid.ble ? 3 : 2;
@@ -915,6 +932,7 @@ void setup() {
 
 void loop() {
 #ifdef TEST_AUS
+  if (usbWeg && millis() > usbWeg) { usbWeg = 0; tud_connect(); }
   static uint32_t began = 0;
   if (began && micros() - began > slowest) slowest = micros() - began;
   began = micros();

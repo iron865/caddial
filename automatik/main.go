@@ -10,11 +10,9 @@ import (
 	"runtime"
 	"strings"
 	"time"
-
-	"go.bug.st/serial"
 )
 
-const version = "1.9.0"
+const version = "1.10.0"
 
 func main() {
 	befehl := "install"
@@ -119,7 +117,7 @@ func laufen() {
 					kannSystem, system, systemUm = abFassung(antwort, 1, 8), "", time.Time{}
 					kannVorn, vorn = abFassung(antwort, 1, 9), ""
 					geprueftUm = time.Time{}
-				case err == nil:
+				case err == nil && !istFunk(p): // ueber Bluetooth schweigt es, solange ein Computer am Kabel haengt
 					stumm[p] = true
 				}
 			}
@@ -225,7 +223,7 @@ func abFassung(antwort string, haupt, neben int) bool {
 // sende oeffnet den Anschluss nur kurz, damit er zum Aufspielen frei bleibt.
 // Leere Antwort ohne Fehler = kein CadDial. err = Anschluss gerade nicht benutzbar.
 func sende(port, zeile string) (string, error) {
-	s, err := serial.Open(port, &serial.Mode{BaudRate: 115200})
+	s, err := oeffneLeitung(port)
 	if err != nil {
 		return "", err
 	}

@@ -36,7 +36,7 @@ func melde(text string, fehler bool) {
 	windows.MessageBox(0, t, k, art)
 }
 
-func ports() []string {
+func usbPorts() []string {
 	alle, err := enumerator.GetDetailedPortsList()
 	if err != nil {
 		return nil

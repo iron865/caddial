@@ -30,7 +30,7 @@ var symbol string
 
 const gnomeID = "caddial@iron865.github.io"
 
-func ports() []string {
+func usbPorts() []string {
 	p, _ := filepath.Glob("/dev/serial/by-id/usb-*CadDial*")
 	if len(p) > 0 {
 		return p
@@ -51,7 +51,7 @@ func ports() []string {
 
 // rechteHinweis: Auf vielen Systemen darf man den Anschluss erst nach einer Freigabe benutzen.
 func rechteHinweis() string {
-	for _, p := range ports() {
+	for _, p := range usbPorts() {
 		if unix.Access(p, unix.R_OK|unix.W_OK) == nil {
 			continue
 		}

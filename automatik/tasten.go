@@ -13,8 +13,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"go.bug.st/serial"
 )
 
 // Der Tasten-Editor: eine Seite im Browser, die ueber dieses Programm mit dem Geraet spricht.
@@ -144,11 +142,11 @@ func frageGeraet(zeile string) (string, error) {
 	if len(ports()) > 0 {
 		return "", errors.New("CadDial antwortet nicht. Kabel ab- und anstecken, dann noch einmal.")
 	}
-	return "", errors.New("CadDial nicht gefunden. Ist das Kabel dran und das Gerät an?")
+	return "", errors.New("CadDial nicht gefunden. Ist das Gerät an und mit Kabel oder Bluetooth verbunden?")
 }
 
 func liesAntwort(port, zeile string) (string, error) {
-	s, err := serial.Open(port, &serial.Mode{BaudRate: 115200})
+	s, err := oeffneLeitung(port)
 	if err != nil {
 		return "", err
 	}
@@ -158,7 +156,7 @@ func liesAntwort(port, zeile string) (string, error) {
 
 // sendeAlle schickt mehrere Zeilen, ohne den Anschluss dazwischen zu schliessen.
 func sendeAlle(port string, zeilen []string) error {
-	s, err := serial.Open(port, &serial.Mode{BaudRate: 115200})
+	s, err := oeffneLeitung(port)
 	if err != nil {
 		return err
 	}
@@ -171,7 +169,7 @@ func sendeAlle(port string, zeilen []string) error {
 	return nil
 }
 
-func frageOffen(s serial.Port, zeile string) (string, error) {
+func frageOffen(s leitung, zeile string) (string, error) {
 	if _, err := s.Write([]byte(zeile + "\n")); err != nil {
 		return "", err
 	}

@@ -65,7 +65,7 @@ Ab Version 1.14.0 geht CadDial auch ohne USB-Verbindung, es braucht dann nur Str
 2. Am Computer in den Bluetooth-Einstellungen „CadDial“ koppeln. Ein Code ist nicht nötig.
 3. Steht unten in Blau „Bluetooth“, ist es verbunden. Danach verbindet es sich von selbst.
 
-Steckt das Kabel an einem Computer, geht alles über USB. Maus, Ring, Touchscreen und alle Tasten gehen auch über Bluetooth. Automatisches Umschalten, Auto-Pause, Claude-Anzeige, PC-Anzeige und der Tasten-Editor brauchen das USB-Kabel. Getestet ist Bluetooth bisher nur mit Linux. [Genaue Schritte für Windows, Mac und Linux](gehaeuse/version-2/README.md#8-mit-bluetooth-verbinden)
+Steckt das Kabel an einem Computer, geht alles über USB. Maus, Ring, Touchscreen und alle Tasten gehen auch über Bluetooth. Unter **Linux** gilt das ab Version 1.15.0 auch für alles, was das Hilfsprogramm kann: automatisches Umschalten, Auto-Pause, Claude-Anzeige, PC-Anzeige und Tasten-Editor. Unter Windows und Mac braucht das Hilfsprogramm noch das USB-Kabel. Getestet ist Bluetooth bisher nur mit Linux. [Genaue Schritte für Windows, Mac und Linux](gehaeuse/version-2/README.md#8-mit-bluetooth-verbinden)
 
 ## Automatisch umschalten (freiwillig)
 
@@ -80,7 +80,7 @@ Mit einem kleinen Hilfsprogramm am Computer wechselt CadDial von selbst zum Prog
 Es startet danach bei jeder Anmeldung mit. **Linux mit GNOME (Ubuntu, Zorin, Fedora): nach dem Einrichten einmal ab- und wieder anmelden.**
 
 - **Pause:** Ist ein anderes Fenster vorne, zum Beispiel der Browser, zeigt CadDial „Pause“, und Ring, Wischen und Tasten bewirken nichts. So verstellst du nirgends aus Versehen etwas. Sobald das Programm wieder vorne ist, geht es weiter. Abschalten: Einstellungen → Auto-Pause.
-- Es schickt nur den Programmnamen, den Stand von Claude Code, die Projekt-Liste und die Auslastung des PCs über das USB-Kabel an CadDial, nichts geht ins Internet.
+- Es schickt nur den Programmnamen, den Stand von Claude Code, die Projekt-Liste und die Auslastung des PCs über das USB-Kabel oder (unter Linux) über Bluetooth an CadDial, nichts geht ins Internet.
 - Wählst du am Gerät ein Programm von Hand, gilt das bis zum nächsten Fensterwechsel. Willst du CadDial in einem Programm benutzen, das es nicht kennt, schalte die Auto-Pause aus.
 - Onshape, Tinkercad und die Webversionen im Browser erkennt es unter Windows und Linux, auf dem Mac nicht.
 - Linux: Unter Wayland geht es mit GNOME ab Version 40, KDE, Sway und Hyprland, mit X11 auf jeder Oberfläche.
@@ -220,6 +220,7 @@ Druckdateien als 3MF, STL und STEP mit Bauanleitung, [beide im Vergleich](gehaeu
 | Ring läuft verkehrt herum | Einstellungen → Richtung |
 | Auf dem Display steht „Pause“ | Das gewählte Programm ist am Computer nicht vorne. Klick in sein Fenster oder schalte Einstellungen → Auto-Pause aus. |
 | Es schaltet nicht von selbst um | Einstellungen → Automatik muss an sein. Linux: `~/.local/bin/caddial-auto test` zeigt, was erkannt wird. |
+| Keine Auto-Pause über Bluetooth | Geht nur unter Linux, mit CadDial ab 1.15.0 und dem aktuellen Hilfsprogramm: den Befehl aus [Automatisch umschalten](#automatisch-umschalten-freiwillig) noch einmal ausführen. |
 | Claude-Anzeige meldet „Kein Kontakt“ | Hilfsprogramm einrichten und CadDial aktualisieren (beides ab Version 1.4) oder das Kabel neu einstecken. |
 | Claude-Anzeige bleibt auf „Bereit“ | Claude Code neu starten. Es muss schon einmal gelaufen sein, bevor du das Hilfsprogramm einrichtest. |
 | Zeiger landet nach dem Drehen versetzt | In Windows die „Zeigerbeschleunigung“ ausschalten |

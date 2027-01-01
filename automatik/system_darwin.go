@@ -13,7 +13,7 @@ import (
 
 const dienst = "io.github.iron865.caddial-auto"
 
-func ports() []string {
+func usbPorts() []string {
 	p, _ := filepath.Glob("/dev/cu.usbmodem*")
 	return p
 }

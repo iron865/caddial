@@ -5,6 +5,9 @@
 #include <BLESecurity.h>
 #include <host/ble_gap.h>
 #include <host/ble_gatt.h>
+#include <host/ble_att.h>
+#include <services/gatt/ble_svc_gatt.h>
+#include <freertos/stream_buffer.h>
 #include <host/ble_hs_mbuf.h>
 #include <keyboardLayout/KeyboardLayout.h>
 
@@ -27,6 +30,8 @@ static uint8_t REPORT_MAP[] = {
 };
 
 static BLEServer* server = nullptr;
+static StreamBufferHandle_t textIn = nullptr;
+static uint16_t textOut = 0;
 static uint16_t mouseIn = 0, keysIn = 0;  // Adressen der beiden Berichte
 static bool running = false;
 static volatile int conn = -1;          // Nummer der Verbindung, -1 = keine
@@ -66,6 +71,19 @@ static ble_gatt_chr_def chr(const ble_uuid_t* u, const Wert* w, uint32_t flags, 
   c.uuid = u; c.access_cb = access; c.arg = (void*)w; c.flags = flags; c.val_handle = handle; c.descriptors = (ble_gatt_dsc_def*)d;
   return c;
 }
+// Eigener Dienst fuer das Hilfsprogramm: ...01 nimmt Zeilen an, ...02 schickt die Antworten
+static const ble_uuid128_t TEXT_SVC = BLE_UUID128_INIT(0x00, 0x0c, 0x4f, 0x8a, 0x7b, 0x2e, 0x3c, 0x9d, 0x6a, 0x4b, 0x1e, 0x5f, 0x10, 0x1a, 0xdd, 0xca);
+static const ble_uuid128_t TEXT_RX  = BLE_UUID128_INIT(0x01, 0x0c, 0x4f, 0x8a, 0x7b, 0x2e, 0x3c, 0x9d, 0x6a, 0x4b, 0x1e, 0x5f, 0x10, 0x1a, 0xdd, 0xca);
+static const ble_uuid128_t TEXT_TX  = BLE_UUID128_INIT(0x02, 0x0c, 0x4f, 0x8a, 0x7b, 0x2e, 0x3c, 0x9d, 0x6a, 0x4b, 0x1e, 0x5f, 0x10, 0x1a, 0xdd, 0xca);
+static int textAccess(uint16_t, uint16_t, ble_gatt_access_ctxt* c, void*) {
+  if (c->op != BLE_GATT_ACCESS_OP_WRITE_CHR) return 0;
+  uint8_t b[256];
+  uint16_t n = 0;
+  if (ble_hs_mbuf_to_flat(c->om, b, sizeof(b), &n)) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+  if (xStreamBufferSpacesAvailable(textIn) < n) return BLE_ATT_ERR_INSUFFICIENT_RES;
+  xStreamBufferSend(textIn, b, n, 0);
+  return 0;
+}
 static bool addServices() {
   const uint32_t R = BLE_GATT_CHR_F_READ, E = BLE_GATT_CHR_F_READ_ENC, N = BLE_GATT_CHR_F_NOTIFY, W = BLE_GATT_CHR_F_WRITE_NO_RSP;
   static const ble_gatt_chr_def INFO[] = {chr(id<0x2A29>(), &W_MAKER, R), chr(id<0x2A50>(), &W_PNP, R), {}};
@@ -73,7 +91,13 @@ static bool addServices() {
     chr(id<0x2A4A>(), &W_INFO, R), chr(id<0x2A4B>(), &W_MAP, R | E), chr(id<0x2A4C>(), &W_PROTO, W), chr(id<0x2A4E>(), &W_PROTO, R | W),
     chr(id<0x2A4D>(), &W_MOUSE, R | E | N, &mouseIn, D_MOUSE), chr(id<0x2A4D>(), &W_KEYS, R | E | N, &keysIn, D_KEYS),
     chr(id<0x2A4D>(), &W_LEDS, R | E | W | BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_ENC, nullptr, D_LEDS), {}};
-  static ble_gatt_svc_def svc[3] = {};
+  static ble_gatt_chr_def TEXT[3] = {};
+  TEXT[0] = chr(&TEXT_RX.u, nullptr, BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_ENC);
+  TEXT[1] = chr(&TEXT_TX.u, nullptr, N, &textOut);
+  TEXT[0].access_cb = TEXT[1].access_cb = textAccess;
+  static ble_gatt_svc_def svc[4] = {};
+  svc[2].type = BLE_GATT_SVC_TYPE_PRIMARY;
+  svc[2].uuid = &TEXT_SVC.u; svc[2].characteristics = TEXT;
   svc[0].type = svc[1].type = BLE_GATT_SVC_TYPE_PRIMARY;
   svc[0].uuid = id<0x180A>(); svc[0].characteristics = INFO;
   svc[1].uuid = id<0x1812>(); svc[1].characteristics = HID;
@@ -84,13 +108,13 @@ struct Links : BLEServerCallbacks {
   void onConnect(BLEServer* s, ble_gap_conn_desc* d) override {
     conn = d->conn_handle;
     connAt = millis();
-    s->updateConnParams(d->conn_handle, 6, 12, 20, 400);     // 7,5 bis 15 ms, in Ruhe sparsam
+    s->updateConnParams(d->conn_handle, 6, 12, 4, 400);      // 7,5 bis 15 ms, in Ruhe etwas sparsamer
   }
   void onDisconnect(BLEServer*, ble_gap_conn_desc*) override { conn = -1; }
 };
 static Links links;
 
-void bleStart() {
+void bleStart(bool dbNew) {
   if (running) return;
   if (server) {                         // war schon an
     running = true;
@@ -105,8 +129,10 @@ void bleStart() {
   server = BLEDevice::createServer();
   server->setCallbacks(&links);
   server->advertiseOnDisconnect(true);
-  if (!addServices()) return;
+  textIn = xStreamBufferCreate(2048, 1);
+  if (!textIn || !addServices()) return;
   server->start();
+  if (dbNew) ble_svc_gatt_changed(0x0001, 0xFFFF);           // gekoppelte Computer sollen die Dienste neu lesen
   BLEAdvertising* a = BLEDevice::getAdvertising();
   a->setAppearance(0x03C2);              // Maus
   a->addServiceUUID(BLEUUID((uint16_t)0x1812));
@@ -215,3 +241,28 @@ void bleReleaseAll() {
 uint32_t bleSent()   { return sent; }
 uint32_t bleFailed() { return failed; }
 void bleInfo() { Serial.printf("CadDial Maus %u Tasten %u\n", mouseIn, keysIn); }
+
+// ---------- Textzeilen ----------
+BleText bleText;
+static uint8_t outBuf[180];
+static size_t outLen = 0;
+int BleText::available() { return textIn ? xStreamBufferBytesAvailable(textIn) : 0; }
+int BleText::read() {
+  uint8_t c;
+  return textIn && xStreamBufferReceive(textIn, &c, 1, 0) ? c : -1;
+}
+size_t BleText::write(uint8_t c) {
+  size_t room = ble_att_mtu(conn < 0 ? 0 : conn);
+  room = room > 23 ? min(room - 3, sizeof(outBuf)) : 20;
+  outBuf[outLen++] = c;
+  if (outLen >= room) flush();
+  return 1;
+}
+void BleText::flush() {
+  if (outLen) send(textOut, outBuf, outLen);
+  outLen = 0;
+}
+void BleText::drop() {
+  while (read() >= 0) {}
+  outLen = 0;
+}
